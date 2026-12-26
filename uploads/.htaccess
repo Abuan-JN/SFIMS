@@ -1,0 +1,7 @@
+# Stored user uploads: serve files only, never execute them.
+<FilesMatch "\.(php|phtml|php3|php4|php5|php7|phps|cgi|pl|py|sh)$">
+    Require all denied
+</FilesMatch>
+Options -ExecCGI -Indexes
+AddType text/plain .php .phtml .php3 .php4 .php5 .php7 .phps
+php_flag engine off

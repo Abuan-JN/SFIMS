@@ -10,7 +10,7 @@
 require_once '../config/database.php';
 require_once '../config/app.php';
 
-// Auth Protection
+// Auth Protection: Redirect to login if user session is invalid
 require_role();
 
 $db = Database::getInstance();
@@ -46,9 +46,11 @@ if (!$instances) {
     <title>Print Barcodes | SFIMS</title>
     <style>
         body {
-            font-family: sans-serif;
+            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
             margin: 0;
             padding: 20px;
+            background: #ffffff;
+            color: var(--sfims-text);
         }
 
         .label-grid {
@@ -58,54 +60,64 @@ if (!$instances) {
         }
 
         .label-card {
-            border: 1px solid #ddd;
+            border: 1px solid var(--sfims-border);
             padding: 15px;
             text-align: center;
-            border-radius: 5px;
+            border-radius: var(--radius-md);
             page-break-inside: avoid;
+            background: var(--sfims-card-bg);
+            box-shadow: none;
         }
 
         .item-name {
-            font-weight: bold;
+            font-weight: 700;
             font-size: 14px;
             margin-bottom: 5px;
+            color: var(--sfims-heading);
         }
 
         .barcode-img {
             max-width: 100%;
             height: auto;
+            margin: 10px auto;
+            background: var(--sfims-input-bg);
+            border-radius: var(--radius-sm);
+            padding: 4px;
         }
 
         .barcode-val {
-            font-family: monospace;
+            font-family: var(--mono, monospace);
             font-size: 12px;
             margin-top: 5px;
+            color: var(--sfims-text);
         }
 
         .serial {
             font-size: 10px;
-            color: #666;
+            color: var(--sfims-muted);
         }
 
         @media print {
-            .no-print {
-                display: none;
-            }
-
             body {
                 padding: 0;
+                background: #ffffff;
+                color: #000000;
+            }
+
+            .label-card {
+                border: 1px solid #cccccc;
+                box-shadow: none !important;
             }
         }
     </style>
 </head>
 
 <body>
-    <div class="no-print" style="margin-bottom: 20px; text-align: right;">
+    <div style="margin-bottom: 20px; text-align: right;">
         <button onclick="window.print()"
-            style="padding: 10px 20px; cursor: pointer; background: #0d6efd; color: white; border: none; border-radius: 4px;">Print
-            Labels</button>
+            style="padding: 10px 20px; cursor: pointer; background: var(--green-800); color: white; border: none; border-radius: var(--radius-md); font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;">Print Labels</button>
         <button onclick="window.close()"
-            style="padding: 10px 20px; cursor: pointer; background: #6c757d; color: white; border: none; border-radius: 4px;">Close</button>
+            style="padding: 10px 20px; cursor: pointer; background: #6c757d; color: white; border: none; border-radius: var(--radius-md); font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;">Close</button>
     </div>
 
     <div class="label-grid">
@@ -121,9 +133,7 @@ if (!$instances) {
                     <?php echo h($inst['barcode_value']); ?>
                 </div>
                 <?php if ($inst['serial_number']): ?>
-                    <div class="serial">S/N:
-                        <?php echo h($inst['serial_number']); ?>
-                    </div>
+                    <div class="serial">S/N: <?php echo h($inst['serial_number']); ?></div>
                 <?php endif; ?>
             </div>
         <?php endforeach; ?>

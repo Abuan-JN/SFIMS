@@ -1,18 +1,11 @@
 <?php
 /**
- * Item Catalog Importer (CSV)
- * 
- * Allows administrative staff to bulk populate the master item list.
- * 1. Parses CSV files with metadata (Name, Category, Sub-Category, UoM, etc.).
- * 2. Validates against existing categories and sub-categories.
- * 3. Prevents duplicate item names within the catalog.
- * 4. Wraps the process in a transaction for atomicity.
+ * Import catalog items from a CSV file.
  */
 
 require_once '../config/database.php';
 require_once '../config/app.php';
 
-// Auth Protection
 require_role('Staff');
 
 $db = Database::getInstance();
@@ -45,19 +38,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['csv_file'])) {
 
                 if (empty($name) || empty($category_name)) continue;
 
-                // 1. Check for duplicates
+                // Skip duplicate names.
                 $stmt = $db->prepare("SELECT id FROM items WHERE name = ?");
                 $stmt->execute([$name]);
                 if ($stmt->fetch()) continue;
 
-                // 2. Resolve Category
+                // Resolve category.
                 $stmt = $db->prepare("SELECT id FROM categories WHERE name = ?");
                 $stmt->execute([$category_name]);
                 $cat = $stmt->fetch();
                 if (!$cat) continue;
                 $cat_id = $cat['id'];
 
-                // 3. Resolve Sub-Category (Optional)
+                // Resolve sub-category (optional).
                 $sub_cat_id = null;
                 if (!empty($sub_category_name)) {
                     $stmt = $db->prepare("SELECT id FROM sub_categories WHERE category_id = ? AND name = ?");
@@ -68,12 +61,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['csv_file'])) {
                     }
                 }
 
-                // 4. Insert Item
+                // Insert item.
                 $stmt = $db->prepare("INSERT INTO items (name, description, category_id, sub_category_id, uom, threshold_quantity, current_quantity) VALUES (?, ?, ?, ?, ?, ?, 0)");
                 $stmt->execute([$name, $description, $cat_id, $sub_cat_id, $uom, $threshold]);
                 $item_id = $db->lastInsertId();
 
-                // 5. Audit Log
+                // Audit log.
                 $logStmt = $db->prepare("INSERT INTO audit_logs (user_id, action_type, entity_name, entity_id, description) VALUES (?, 'ITEM_IMPORT', 'Item', ?, ?)");
                 $logStmt->execute([$_SESSION['user_id'], $item_id, "Imported item via CSV: $name"]);
 
@@ -96,19 +89,25 @@ $page_title = 'Import Catalog Items';
 require_once '../partials/header.php';
 ?>
 
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Import Catalog Items</h1>
+        <p class="page-subtitle">Bulk-populate the item catalog from a CSV file.</p>
+    </div>
+    <div class="page-actions">
+        <a href="../inventory/items.php" class="btn btn-sm btn-outline-secondary">Back to List</a>
+    </div>
+</div>
+
 <div class="row justify-content-center">
     <div class="col-md-7">
-        <div class="card shadow-sm border-0">
-            <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
-                <h4 class="card-title mb-0">Import Catalog Items (CSV)</h4>
-                <a href="../inventory/items.php" class="btn btn-sm btn-outline-secondary">Back to List</a>
-            </div>
+        <div class="card">
             <div class="card-body p-4">
                 <?php if ($error): ?>
                     <div class="alert alert-danger"><?php echo h($error); ?></div>
                 <?php endif; ?>
 
-                <div class="alert alert-info border-0 shadow-none">
+                <div class="alert alert-info border-0">
                     <h6 class="fw-bold"><i class="bi bi-info-circle me-1"></i> Data Guidelines</h6>
                     <ul class="mb-0 small">
                         <li>The first row of your CSV must be headers.</li>
@@ -130,7 +129,7 @@ require_once '../partials/header.php';
 
                     <div class="d-grid">
                         <button type="submit" class="btn btn-primary btn-lg">
-                            <i class="bi bi-cloud-upload me-2"></i>Run Import Process
+                            <i class="bi bi-cloud-upload me-2"></i>Run Import
                         </button>
                     </div>
                 </form>

@@ -1,11 +1,7 @@
 <?php
 /**
- * Facilities Infrastructure Management
- * 
- * Manages the high-level physical locations (buildings) and specific rooms.
- * 1. Creates new building entries and rooms.
- * 2. Deletes buildings and rooms (Blocked by DB foreign keys if tied to assets).
- * 3. Provides foundational data for room-level assignments.
+ * Facilities management: buildings and rooms.
+ * Deletion fails while rooms or assets still reference the record.
  */
 
 require_once '../config/database.php';
@@ -17,7 +13,7 @@ $db = Database::getInstance();
 $error = '';
 $success = '';
 
-// Process New Building Addition
+// add building
 if ($_SESSION['role'] === 'Admin' && isset($_POST['add_building'])) {
     verify_csrf_token($_POST['csrf_token'] ?? '');
     $name = trim($_POST['name']);
@@ -33,7 +29,7 @@ if ($_SESSION['role'] === 'Admin' && isset($_POST['add_building'])) {
     }
 }
 
-// Process Building Removal
+// delete building
 if ($_SESSION['role'] === 'Admin' && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_building'])) {
     verify_csrf_token($_POST['csrf_token'] ?? '');
     $id = (int)$_POST['delete_building'];
@@ -47,7 +43,7 @@ if ($_SESSION['role'] === 'Admin' && $_SERVER['REQUEST_METHOD'] === 'POST' && is
     }
 }
 
-// Process New Room Addition
+// add room
 if ($_SESSION['role'] === 'Admin' && isset($_POST['add_room'])) {
     verify_csrf_token($_POST['csrf_token'] ?? '');
     $name = trim($_POST['name']);
@@ -65,7 +61,7 @@ if ($_SESSION['role'] === 'Admin' && isset($_POST['add_room'])) {
     }
 }
 
-// Process Room Removal
+// delete room
 if ($_SESSION['role'] === 'Admin' && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_room'])) {
     verify_csrf_token($_POST['csrf_token'] ?? '');
     $id = (int)$_POST['delete_room'];
@@ -93,24 +89,24 @@ $page_title = 'Facilities Management';
 require_once '../partials/header.php';
 ?>
 
-<div class="row mb-4">
-    <div class="col-md-6">
-        <h2 class="fw-bold">Facilities Management</h2>
-        <p class="text-muted small">Manage buildings and their associated rooms.</p>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Facilities Management</h1>
+        <p class="page-subtitle">Manage buildings and their associated rooms.</p>
     </div>
-    <div class="col-md-6 text-end">
+    <div class="page-actions">
         <?php if ($_SESSION['role'] === 'Admin'): ?>
-            <div class="dropdown d-inline-block me-2">
+            <div class="dropdown">
                 <button class="btn btn-outline-primary dropdown-toggle" type="button" data-bs-toggle="dropdown">
-                    <i class="bi bi-file-earmark-spreadsheet me-1"></i> Bulk Import
+                    <i class="bi bi-file-earmark-spreadsheet me-1"></i> Bulk import
                 </button>
                 <ul class="dropdown-menu">
-                    <li><a class="dropdown-item" href="import_master.php?type=buildings">Import Buildings</a></li>
-                    <li><a class="dropdown-item" href="import_master.php?type=rooms">Import Rooms</a></li>
+                    <li><a class="dropdown-item" href="import_master.php?type=buildings">Import buildings</a></li>
+                    <li><a class="dropdown-item" href="import_master.php?type=rooms">Import rooms</a></li>
                 </ul>
             </div>
             <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addBuildingModal">
-                <i class="bi bi-plus-lg me-1"></i> Add Building
+                <i class="bi bi-plus-lg me-1"></i> Add building
             </button>
         <?php endif; ?>
     </div>
@@ -121,7 +117,7 @@ require_once '../partials/header.php';
 <?php endif; ?>
 
 <?php if ($buildings): ?>
-    <div class="accordion shadow-sm" id="facilitiesAccordion">
+    <div class="accordion" id="facilitiesAccordion">
         <?php foreach ($buildings as $index => $b): ?>
             <?php 
                 $b_id = $b['id'];
@@ -133,7 +129,7 @@ require_once '../partials/header.php';
                 <h2 class="accordion-header" id="<?php echo $headingId; ?>">
                     <button class="accordion-button collapsed fw-bold py-3 px-4 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#<?php echo $collapseId; ?>" aria-expanded="false" aria-controls="<?php echo $collapseId; ?>" style="background-color: rgba(0,0,0,0.02);">
                         <div class="d-flex justify-content-between align-items-center w-100 pe-3">
-                            <span class="fs-5 text-primary"><i class="bi bi-building me-2"></i><?php echo h($b['name']); ?></span>
+                            <span class="fs-5 text-accent"><i class="bi bi-building me-2"></i><?php echo h($b['name']); ?></span>
                             <div class="d-flex align-items-center gap-3">
                                 <span class="badge bg-secondary"><?php echo count($b_rooms); ?> Rooms</span>
                             </div>
@@ -146,14 +142,14 @@ require_once '../partials/header.php';
                             <span class="small fw-semibold text-muted">ROOMS IN <?php echo strtoupper(h($b['name'])); ?></span>
                             <div class="d-flex gap-2">
                                 <?php if ($_SESSION['role'] === 'Admin'): ?>
-                                    <button class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#addRoomModal" data-building-id="<?php echo $b_id; ?>" data-building-name="<?php echo h($b['name']); ?>">
-                                        <i class="bi bi-plus-circle me-1"></i> Add Room
+                                    <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addRoomModal" data-building-id="<?php echo $b_id; ?>" data-building-name="<?php echo h($b['name']); ?>">
+                                        <i class="bi bi-plus-circle me-1"></i> Add room
                                     </button>
                                     <form method="POST" action="" class="d-inline m-0 p-0" onsubmit="return confirm('Delete this building? All associated rooms must be deleted first or reassigned.');">
                                         <?php csrf_field(); ?>
                                         <input type="hidden" name="delete_building" value="<?php echo $b_id; ?>">
                                         <button type="submit" class="btn btn-sm btn-outline-danger">
-                                            <i class="bi bi-trash"></i> Delete Building
+                                            <i class="bi bi-trash"></i> Delete building
                                         </button>
                                     </form>
                                 <?php endif; ?>
@@ -162,7 +158,7 @@ require_once '../partials/header.php';
                         <?php if ($b_rooms): ?>
                             <div class="table-responsive">
                                 <table class="table table-hover align-middle mb-0 border-0">
-                                    <thead class="bg-light opacity-75">
+                                    <thead>
                                         <tr>
                                             <th class="ps-4" style="width: 5%;">ID</th>
                                             <th style="width: 60%;">Room Name</th>
@@ -195,9 +191,10 @@ require_once '../partials/header.php';
                                 </table>
                             </div>
                         <?php else: ?>
-                            <div class="text-center py-4 text-muted small">
-                                <i class="bi bi-info-circle fs-4 d-block mb-2"></i>
-                                No rooms recorded for this building.
+                            <div class="empty-state">
+                                <i class="bi bi-door-open"></i>
+                                <p class="empty-title">No rooms yet</p>
+                                <p class="small mb-0">Rooms assigned to this building will appear here.</p>
                             </div>
                         <?php endif; ?>
                     </div>
@@ -206,23 +203,25 @@ require_once '../partials/header.php';
         <?php endforeach; ?>
     </div>
 <?php else: ?>
-    <div class="card shadow-sm border-0">
-        <div class="card-body text-center py-5 text-muted">
-            <i class="bi bi-building fs-1 d-block mb-3"></i>
-            <h5 class="fw-bold">No Buildings Found</h5>
-            <p class="mb-0">Start by adding a building to manage your facilities.</p>
+    <div class="card">
+        <div class="card-body">
+            <div class="empty-state">
+                <i class="bi bi-building"></i>
+                <p class="empty-title">No buildings found</p>
+                <p class="small mb-0">Buildings added to the system will appear here.</p>
+            </div>
         </div>
     </div>
 <?php endif; ?>
 
 <?php if ($_SESSION['role'] === 'Admin'): ?>
-<!-- Add Building Modal -->
+<!-- Add building modal -->
 <div class="modal fade" id="addBuildingModal" tabindex="-1">
     <div class="modal-dialog">
-        <form method="POST" class="modal-content text-dark">
+        <form method="POST" class="modal-content">
             <?php csrf_field(); ?>
-            <div class="modal-header border-bottom-0">
-                <h5 class="modal-title text-white">Add New Building</h5>
+            <div class="modal-header">
+                <h5 class="modal-title">Add building</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
@@ -231,22 +230,22 @@ require_once '../partials/header.php';
                     <input type="text" name="name" class="form-control" required placeholder="e.g., Main Building, Annex A">
                 </div>
             </div>
-            <div class="modal-footer border-top-0 border-top-0">
-                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                <button type="submit" name="add_building" class="btn btn-primary">Save Building</button>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" name="add_building" class="btn btn-primary">Save building</button>
             </div>
         </form>
     </div>
 </div>
 
-<!-- Add Room Modal -->
+<!-- Add room modal -->
 <div class="modal fade" id="addRoomModal" tabindex="-1">
     <div class="modal-dialog">
-        <form method="POST" class="modal-content text-dark">
+        <form method="POST" class="modal-content">
             <?php csrf_field(); ?>
             <input type="hidden" name="building_id" id="roomBuildingId">
-            <div class="modal-header border-bottom-0">
-                <h5 class="modal-title text-white">Add Room to <span id="roomBuildingName" class="text-accent fw-bold text-white"></span></h5>
+            <div class="modal-header">
+                <h5 class="modal-title">Add room to <span id="roomBuildingName" class="text-accent"></span></h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
@@ -259,9 +258,9 @@ require_once '../partials/header.php';
                     <input type="text" name="floor" class="form-control" placeholder="e.g., 1st Floor, 2nd Floor">
                 </div>
             </div>
-            <div class="modal-footer border-top-0">
-                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                <button type="submit" name="add_room" class="btn btn-primary">Save Room</button>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" name="add_room" class="btn btn-primary">Save room</button>
             </div>
         </form>
     </div>

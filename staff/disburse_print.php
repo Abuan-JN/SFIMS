@@ -87,7 +87,7 @@ $t = $transactions[0];
 </head>
 <body>
     <div class="no-print" style="margin-bottom: 20px; text-align: right;">
-        <button onclick="window.print()" style="padding: 10px 20px; background: #007bff; color: #fff; border: none; border-radius: 5px; cursor: pointer;">Print Document</button>
+        <button onclick="window.print()" style="padding: 10px 20px; background: #1b4332; color: #fff; border: none; border-radius: 5px; cursor: pointer;">Print Document</button>
     </div>
 
     <!-- Institutional Header -->

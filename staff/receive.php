@@ -1,30 +1,24 @@
 <?php
 /**
- * Stock Bulk Receiving Module
+ * Receive stock — bulk intake via a cart.
  * 
- * Handles the intake of new inventory via a "Cart" system.
- * 1. Validates input and starts a database transaction.
- * 2. Creates a record in the 'transactions' table for each item.
- * 3. Generates unique barcodes and instances automatically for Fixed Assets.
- * 4. Increments the global 'current_quantity' for each item.
- * 5. Handles file uploads (DR, PO) as global attachments.
- * 6. Logs the action for auditing.
+ * Creates RECEIVE transactions, generates instances and barcodes for Fixed
+ * Assets, uploads attachments, and writes audit log entries.
  */
 
 require_once '../config/database.php';
 require_once '../config/app.php';
 
-// Auth Check: Ensure user has appropriate permissions
 require_role('Staff');
 
 $db = Database::getInstance();
 $error = '';
 $success = '';
 
-// Check if an item was pre-selected (e.g., coming from Item Details page)
+// Item pre-selected from another page (e.g. item details).
 $preselected_item_id = (int) ($_GET['item_id'] ?? 0);
 
-// Process the stock bulk intake form submission
+// Process the intake form.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Validate CSRF token
     verify_csrf_token($_POST['csrf_token'] ?? '');
@@ -44,11 +38,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!empty($item_ids) && count($item_ids) === count($quantities)) {
         try {
-            // Use Transaction to ensure all related records (instances, barcodes, inventory count) are atomic
+            // Instances, barcodes and stock counts update atomically.
             $db->beginTransaction();
 
-            // Handle Global File Attachment Logic first (attach to the first transaction, or create a dummy global tx?)
-            // We will attach the file to the first item's transaction_id to keep the DB schema happy.
+            // Attachments link to the first transaction record.
             $first_transaction_id = null;
 
             for ($i = 0; $i < count($item_ids); $i++) {
@@ -57,14 +50,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 if ($quantity <= 0) continue;
 
-                // Fetch item metadata to check category logic
+                // Fetch the item to check its category.
                 $stmt = $db->prepare("SELECT i.*, c.name as category_name FROM items i LEFT JOIN categories c ON i.category_id = c.id WHERE i.id = ?");
                 $stmt->execute([$item_id]);
                 $item = $stmt->fetch();
 
                 if (!$item) throw new Exception("Item ID $item_id not found.");
 
-                // Create the primary Transaction record for this line item
+                // Create the transaction record for this line item.
                 $stmt = $db->prepare("INSERT INTO transactions (item_id, type, quantity, date, source_supplier, remarks, performed_by, room_id) VALUES (?, 'RECEIVE', ?, ?, ?, ?, ?, ?)");
                 $stmt->execute([$item_id, $quantity, $date, $supplier, $remarks, $user_id, $room_id]);
                 $transaction_id = $db->lastInsertId();
@@ -73,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $first_transaction_id = $transaction_id;
                 }
 
-                // Category Logic: Generate physical instances automatically for Fixed Assets
+                // Fixed Assets: one instance and barcode per unit.
                 if ($item['category_name'] === 'Fixed Assets') {
                     $typeCode = 1;
                     $catId = $item['category_id'];
@@ -81,11 +74,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $pItemId = str_pad($item_id, 4, '0', STR_PAD_LEFT);
 
                     for ($j = 0; $j < $quantity; $j++) {
-                        // Get serial number from post data if available for this specific instance
+                        // Use a provided serial as the barcode value.
                         $serial = !empty($serials_data[$item_id][$j]) ? trim($serials_data[$item_id][$j]) : null;
 
-                        // If serial number is provided, use it as the barcode value
-                        // Otherwise, auto-generate the barcode in the standard format
                         if ($serial) {
                             $barcode_val = $serial;
                         } else {
@@ -93,12 +84,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             $barcode_val = "{$typeCode}/{$catId}/{$subCatId}/{$pItemId}-{$suffix}";
                         }
 
-                        // Store the barcode string
                         $stmt = $db->prepare("INSERT INTO barcodes (item_id, barcode_value) VALUES (?, ?)");
                         $stmt->execute([$item_id, $barcode_val]);
                         $barcode_id = $db->lastInsertId();
 
-                        // Map the physical instance
                         $stmt = $db->prepare("INSERT INTO item_instances (item_id, serial_number, barcode_id, room_id, status) VALUES (?, ?, ?, ?, 'in-stock')");
                         $stmt->execute([$item_id, $serial, $barcode_id, $room_id]);
                     }
@@ -108,22 +97,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt = $db->prepare("UPDATE items SET current_quantity = current_quantity + ? WHERE id = ?");
                 $stmt->execute([$quantity, $item_id]);
 
-                // Record the successful operation in the system audit trail
+                // Audit log.
                 $logStmt = $db->prepare("INSERT INTO audit_logs (user_id, action_type, entity_name, entity_id, description) VALUES (?, 'RECEIVE', 'Transaction', ?, ?)");
                 $logStmt->execute([$user_id, $transaction_id, "Received $quantity " . $item['uom'] . " for " . $item['name']]);
             }
 
-            // File Attachment Logic: Attach to the first transaction ID
+            // Save the attachment against the first transaction.
             if ($first_transaction_id && isset($_FILES['attachment']) && $_FILES['attachment']['error'] === UPLOAD_ERR_OK) {
                 $file = $_FILES['attachment'];
                 
-                // SECURITY: File size validation (5MB max)
+                // 5MB limit.
                 $max_size = 5 * 1024 * 1024; // 5MB
                 if ($file['size'] > $max_size) {
                     throw new Exception("File size exceeds 5MB limit.");
                 }
                 
-                // SECURITY: MIME type validation using finfo_file
+                // Validate the actual file MIME type.
                 $finfo = finfo_open(FILEINFO_MIME_TYPE);
                 $mime_type = finfo_file($finfo, $file['tmp_name']);
                 finfo_close($finfo);
@@ -133,7 +122,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     throw new Exception("Invalid file type. Only JPEG, PNG, PDF, and DOC/DOCX files are allowed.");
                 }
                 
-                // SECURITY: Generate random filename to prevent path traversal
+                // Random stored name prevents path traversal.
                 $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
                 $allowed_exts = ['jpg', 'jpeg', 'png', 'pdf', 'doc', 'docx'];
                 
@@ -149,13 +138,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
-            // Finalize all database changes
+            // Commit all changes.
             $db->commit();
             set_flash_message('success', 'Bulk stock received successfully.');
             redirect('inventory/transactions.php');
 
         } catch (Exception $e) {
-            // Revert changes if any step of the intake process fails
+            // Roll back on failure.
             $db->rollBack();
             $error = "Transaction failed: " . $e->getMessage();
         }
@@ -170,16 +159,22 @@ $page_title = 'Receive Items';
 require_once '../partials/header.php';
 ?>
 
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Receive Stock</h1>
+        <p class="page-subtitle">Log incoming items from suppliers into current stock.</p>
+    </div>
+    <div class="page-actions">
+        <a href="import_stock.php" class="btn btn-sm btn-outline-primary"><i class="bi bi-file-earmark-spreadsheet me-1"></i> Import CSV</a>
+    </div>
+</div>
+
 <div class="row justify-content-center">
     <div class="col-md-9">
-        <div class="card shadow-sm border-0 mb-4">
-            <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
-                <h4 class="card-title mb-0">Record Stock Receiving</h4>
-                <a href="import_stock.php" class="btn btn-sm btn-outline-success"><i class="bi bi-file-earmark-spreadsheet me-1"></i> Import CSV</a>
-            </div>
+        <div class="card mb-4">
             <div class="card-body p-4">
                 <div class="alert alert-info border-0 small mb-4">
-                    <i class="bi bi-info-circle-fill me-2"></i> <strong>What is this form for?</strong> Use this page to log new items coming into the supply room from external suppliers. This will increase your current stock levels.
+                    <i class="bi bi-info-circle-fill me-2"></i> Quantities entered here are added to current stock. Fixed Assets generate one serial and barcode per unit.
                 </div>
                 <?php if ($error): ?>
                     <div class="alert alert-danger">
@@ -216,7 +211,7 @@ require_once '../partials/header.php';
 
                     <div class="table-responsive mb-4">
                         <table class="table table-bordered table-hover align-middle" id="cartTable">
-                            <thead class="table-light">
+                            <thead>
                                 <tr>
                                     <th>Item Name</th>
                                     <th>Category</th>
@@ -226,7 +221,13 @@ require_once '../partials/header.php';
                             </thead>
                             <tbody>
                                 <tr id="emptyCartRow">
-                                    <td colspan="4" class="text-center text-muted py-4">No items added yet. Please add items using the selector above.</td>
+                                    <td colspan="4">
+                                        <div class="empty-state">
+                                            <i class="bi bi-inbox"></i>
+                                            <p class="empty-title">No items added</p>
+                                            <p class="small mb-0">Add items using the selector above.</p>
+                                        </div>
+                                    </td>
                                 </tr>
                             </tbody>
                         </table>
@@ -251,7 +252,7 @@ require_once '../partials/header.php';
                     </div>
 
                     <details class="mb-4 border rounded bg-light" id="optionalDetails">
-                        <summary class="p-3 fw-bold fw-semibold" style="cursor: pointer; list-style: none;">
+                        <summary class="p-3 fw-semibold" style="cursor: pointer; list-style: none;">
                             <i class="bi bi-chevron-down me-2"></i> Document Data & Supplier Info (Optional)
                         </summary>
                         <div class="p-3 border-top bg-white">
@@ -273,7 +274,7 @@ require_once '../partials/header.php';
 
                     <div class="d-flex justify-content-end gap-2 border-top pt-4">
                         <a href="../inventory/items.php" class="btn btn-light border">Cancel</a>
-                        <button type="submit" class="btn btn-success px-5 fw-bold"><i class="bi bi-check-circle me-1"></i> Receive Stock</button>
+                        <button type="submit" class="btn btn-primary px-5"><i class="bi bi-check-circle me-1"></i> Receive Stock</button>
                     </div>
                 </form>
             </div>
@@ -282,33 +283,13 @@ require_once '../partials/header.php';
 </div>
 
 <style>
-    /* RAPID SCAN UI */
-    .rapid-scan-group {
-        border: 2px dashed rgba(13, 110, 253, 0.2) !important;
-        background: rgba(13, 110, 253, 0.02) !important;
-        transition: all 0.2s ease;
-    }
-    .rapid-scan-group:focus-within {
-        border-color: #0d6efd !important;
-        background: rgba(13, 110, 253, 0.05) !important;
-    }
-    .scanner-input {
-        letter-spacing: 1px;
-        font-family: 'Courier New', Courier, monospace;
-        font-weight: bold;
-    }
-    /* SUCCESS FLASH ANIMATION */
-    .individual-serial.is-valid-scan {
-        animation: scanSuccess 0.8s ease;
-    }
-    @keyframes scanSuccess {
-        0% { background-color: #198754; color: #fff; border-color: #198754; }
-        100% { background-color: transparent; color: inherit; border-color: #ced4da; }
-    }
-    .serial-field-wrap .input-group-text {
-        background-color: rgba(0,0,0,0.03);
-        color: #6c757d;
-        font-weight: bold;
+    /* Rapid scan cart (page-specific) */
+    .rapid-scan-group { border: 1px dashed var(--sfims-border); }
+    .rapid-scan-group:focus-within { border-color: var(--green-600); }
+    .individual-serial.is-valid-scan { animation: scan-success 0.8s ease; }
+    @keyframes scan-success {
+        0% { background-color: var(--green-700); color: #ffffff; }
+        100% { background-color: transparent; }
     }
 </style>
 
@@ -334,7 +315,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const uom = option.getAttribute('data-uom');
         const qty = parseInt(qtyInput.value);
 
-        // Check if item already exists in cart, update qty if so
+        // Merge with an existing cart row.
         const existingRow = document.getElementById('cart-row-' + id);
         if (existingRow) {
             const existingQtyInput = existingRow.querySelector('.cart-qty');
@@ -385,20 +366,20 @@ document.addEventListener('DOMContentLoaded', function () {
         const container = row.querySelector('.serial-inputs');
         if (!container) return;
 
-        // Save current values to restore them after innerHTML reset
+        // Preserve entered values across re-render.
         const currentInputs = container.querySelectorAll('.individual-serial');
         const vals = Array.from(currentInputs).map(i => i.value);
 
         let html = `
-            <div class="rapid-scan-group mb-3 p-2 border rounded bg-white shadow-sm">
-                <label class="form-label small fw-bold text-primary mb-1"><i class="bi bi-upc-scan me-1"></i> Rapid Scan Mode</label>
+            <div class="rapid-scan-group mb-3 p-2 border rounded bg-white">
+                <label class="form-label small fw-bold text-accent mb-1"><i class="bi bi-upc-scan me-1"></i> Rapid Scan Mode</label>
                 <div class="input-group input-group-sm">
-                    <input type="text" class="form-control scanner-input" placeholder="Scan Serial into this field..." data-item-id="${itemId}">
-                    <span class="input-group-text bg-primary text-white"><i class="bi bi-lightning-fill"></i></span>
+                    <input type="text" class="form-control scanner-input mono" placeholder="Scan serial..." data-item-id="${itemId}">
+                    <span class="input-group-text"><i class="bi bi-lightning-fill"></i></span>
                 </div>
-                <div class="form-text mt-1" style="font-size:0.65rem;">Auto-fills the list below on scan</div>
+                <div class="form-text mt-1">Auto-fills the serial list on scan</div>
             </div>
-            <p class="mb-1 fw-bold text-muted small"><i class="bi bi-list-ol me-1"></i> Serial Numbers Inventory (${qty})</p>
+            <p class="mb-1 fw-bold text-muted small"><i class="bi bi-list-ol me-1"></i> Serial Numbers (${qty})</p>
         `;
         
         for (let i = 0; i < qty; i++) {
@@ -411,12 +392,12 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         container.innerHTML = html;
         
-        // Focus the scanner input if it was just added and it's the only asset
+        // Focus the scanner field.
         const scanField = container.querySelector('.scanner-input');
         if(scanField) scanField.focus();
     }
 
-    // RAPID SCAN LOGIC
+    // Rapid scan: Enter fills the first empty serial slot.
     cartTbody.addEventListener('keydown', function(e) {
         if (e.target.classList.contains('scanner-input') && e.key === 'Enter') {
             e.preventDefault();
@@ -427,7 +408,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const container = e.target.closest('.serial-inputs');
             const individualInputs = container.querySelectorAll('.individual-serial');
             
-            // Duplicate Check
+            // Skip duplicates.
             let isDuplicate = false;
             individualInputs.forEach(input => {
                 if(input.value.trim().toLowerCase() === val.toLowerCase()) isDuplicate = true;
@@ -439,7 +420,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
 
-            // Find first empty
+            // Fill the first empty slot.
             let found = false;
             for (let input of individualInputs) {
                 if (!input.value.trim()) {
@@ -470,7 +451,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-    // Make <details> chevron spin
+    // Toggle the details chevron.
     const details = document.getElementById('optionalDetails');
     const summary = details.querySelector('summary i');
     details.addEventListener('toggle', function() {
@@ -481,7 +462,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
     
-    // Auto-load items from URL (Single or Multiple Selection support)
+    // Pre-select items passed in the URL.
     const urlParams = new URLSearchParams(window.location.search);
     let itemIdsParam = urlParams.get('item_ids') || urlParams.get('item_id');
     

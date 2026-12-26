@@ -1,29 +1,23 @@
 <?php
 /**
- * Barcode Lookup Module
- * 
- * Provides a specialized tool for searching unique asset instances by their barcode.
- * Unlike the general items lookup, this module returns a single, specific 
- * physical item (Fixed Asset) and its current location/assignment.
+ * Barcode lookup for a single asset instance, with current location and status.
  */
 
 require_once '../config/database.php';
 require_once '../config/app.php';
 require_once '../config/rate_limiter.php';
 
-// SECURITY: Rate limiting for barcode lookup
+// Rate limit: 60 lookups per minute.
 check_rate_limit('barcode_lookup', 60, 60);
 
-// Auth Protection: Redirect to login if user session is invalid
 require_role('Staff');
 
 $db = Database::getInstance();
 $barcode = $_GET['barcode'] ?? '';
 $result = null;
 
-// Search for a specific asset instance using the scanned/entered barcode
+// Look up the asset instance by barcode value.
 if ($barcode) {
-    // Extensive JOIN to gather item name, current status, department, and room details
     $stmt = $db->prepare("SELECT ii.*, i.name as item_name, i.uom, i.description, b.barcode_value, 
                                  c.name as category_name, d.name as dept_name, r.name as room_name, bl.name as building_name
                           FROM item_instances ii 
@@ -42,11 +36,18 @@ $page_title = 'Barcode Lookup';
 require_once '../partials/header.php';
 ?>
 
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Barcode Lookup</h1>
+        <p class="page-subtitle">Find a fixed asset by scanning or entering its barcode.</p>
+    </div>
+</div>
+
 <div class="row justify-content-center">
     <div class="col-md-6">
-        <div class="card shadow-sm border-0 mb-4">
+        <div class="card mb-4">
             <div class="card-body p-4">
-                <h4 class="fw-bold mb-3"><i class="bi bi-upc-scan me-2"></i>Quick Asset Lookup</h4>
+                <h4 class="mb-3"><i class="bi bi-upc-scan me-2 text-accent"></i>Quick asset lookup</h4>
                 <form method="GET" action="">
                     <div class="input-group input-group-lg">
                         <input type="text" name="barcode" class="form-control" placeholder="Scan or enter barcode..."
@@ -65,11 +66,11 @@ require_once '../partials/header.php';
         <?php endif; ?>
 
         <?php if ($result): ?>
-            <div class="card shadow-sm border-0 border-start border-primary border-5">
+            <div class="card border-start border-5" style="border-left-color: var(--green-700);">
                 <div class="card-body p-4">
                     <div class="d-flex justify-content-between align-items-start mb-3">
                         <div>
-                            <span class="badge bg-primary mb-2"><?php echo h($result['category_name']); ?></span>
+                            <span class="badge bg-success mb-2"><?php echo h($result['category_name']); ?></span>
                             <h3 class="fw-bold mb-0">
                                 <?php echo h($result['item_name']); ?>
                             </h3>
@@ -77,7 +78,7 @@ require_once '../partials/header.php';
                         <span class="badge bg-<?php
                         echo match ($result['status']) {
                             'in-stock' => 'success',
-                            'issued' => 'primary',
+                            'issued' => 'dark',
                             'under repair' => 'warning',
                             'disposed' => 'danger',
                             default => 'secondary'
@@ -90,7 +91,7 @@ require_once '../partials/header.php';
                     <div class="row g-3">
                         <div class="col-6">
                             <label class="text-muted small text-uppercase fw-bold">Barcode</label>
-                            <p class="fw-mono mb-0">
+                            <p class="mono mb-0">
                                 <?php echo h($result['barcode_value']); ?>
                             </p>
                         </div>
@@ -102,7 +103,7 @@ require_once '../partials/header.php';
                         </div>
                         <div class="col-12">
                             <label class="text-muted small text-uppercase fw-bold">Current Assignment</label>
-                            <p class="mb-0 fw-semibold text-primary">
+                            <p class="mb-0 fw-semibold text-accent">
                                 <?php 
                                 if ($result['status'] === 'in-stock') {
                                     echo 'Warehouse / In Stock';
@@ -127,7 +128,7 @@ require_once '../partials/header.php';
 
                     <div class="mt-4 pt-3 border-top d-grid">
                         <a href="item_details.php?id=<?php echo $result['item_id']; ?>" class="btn btn-outline-primary">View
-                            Full Item Details</a>
+                            full item details</a>
                     </div>
                 </div>
             </div>

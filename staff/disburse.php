@@ -1,27 +1,18 @@
 <?php
 /**
- * Stock Bulk Disbursement Module
- * 
- * Records the issuance of items to specific departments or rooms via a Cart system.
- * 1. Checks for sufficient stock availability.
- * 2. Processes Consumables by bulk quantity reduction.
- * 3. Processes Fixed Assets by updating exact physical instances to 'issued'.
- * 4. Decrements global inventory counts for each item type.
- * 5. Generates multiple transaction records for auditing.
- * 6. Provides a link to print the unified Disbursement Form.
+ * Disburse stock to departments or rooms.
  */
 
 require_once '../config/database.php';
 require_once '../config/app.php';
 
-// Auth Check: Ensure the user has permissions to record distributions
 require_role('Staff');
 
 $db = Database::getInstance();
 $error = '';
 $success = '';
 
-// Handle the bulk disbursement form submission
+// Process disbursement form.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Validate CSRF token
     verify_csrf_token($_POST['csrf_token'] ?? '');
@@ -37,17 +28,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     
     $c_item_ids = $_POST['c_item_ids'] ?? [];
     $c_quants = $_POST['c_quants'] ?? [];
-    // Sanitize Instance IDs to prevent duplicate stock deduction
+    // Sanitize instance IDs.
     $f_instance_ids = array_unique($_POST['f_instance_ids'] ?? []); 
     
     $transaction_ids = [];
 
     if ($dept_id && (!empty($c_item_ids) || !empty($f_instance_ids))) {
         try {
-            // Begin transaction to ensure consistency across multiple tables and items
+            // Transactions run atomically.
             $db->beginTransaction();
 
-            // 1. Process Consumables
+            // Process consumables.
             for ($i = 0; $i < count($c_item_ids); $i++) {
                 $item_id = (int) $c_item_ids[$i];
                 $quantity = (int) $c_quants[$i];
@@ -61,25 +52,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!$item || $item['category_name'] === 'Fixed Assets') throw new Exception("Invalid consumable item ID $item_id.");
                 if ($item['current_quantity'] < $quantity) throw new Exception("Insufficient stock for {$item['name']} (Available: {$item['current_quantity']}).");
 
-                // Record as a single bulk disbursement for this item (Include room_id for full audit trail)
+                // Record transaction.
                 $stmt = $db->prepare("INSERT INTO transactions (item_id, type, quantity, date, department_id, room_id, recipient_name, contact_number, remarks, performed_by) VALUES (?, 'DISBURSE', ?, ?, ?, ?, ?, ?, ?, ?)");
                 $stmt->execute([$item_id, $quantity, $date, $dept_id, $room_id, $recipient, $contact_number, $remarks, $user_id]);
                 $transaction_ids[] = $db->lastInsertId();
 
-                // Sync the global inventory levels
+                // Update stock level.
                 $stmt = $db->prepare("UPDATE items SET current_quantity = current_quantity - ? WHERE id = ?");
                 $stmt->execute([$quantity, $item_id]);
 
-                // Audit Trail Log
+                // Audit log.
                 $logStmt = $db->prepare("INSERT INTO audit_logs (user_id, action_type, entity_name, entity_id, description) VALUES (?, 'DISBURSE', 'Item', ?, ?)");
                 $logStmt->execute([$user_id, $item_id, "Disbursed $quantity {$item['uom']} of {$item['name']} to $recipient"]);
             }
 
-            // 2. Process Fixed Assets automatically
-            // Group instance IDs by item_id so we can batch process them and avoid duplicate queries
+            // Process fixed assets.
             $asset_groups = [];
             foreach ($f_instance_ids as $inst_id) {
-                // Fetch the item_id for this instance
                 $stmt = $db->prepare("SELECT item_id, status FROM item_instances WHERE id = ?");
                 $stmt->execute([$inst_id]);
                 $instance_data = $stmt->fetch();
@@ -107,39 +96,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 foreach ($instances as $inst_id) {
-                    // Update the status and assignment of each physical unit
+                    // Update instance assignment.
                     $stmt = $db->prepare("UPDATE item_instances SET status = 'issued', assigned_department_id = ?, room_id = ?, assigned_person = ?, contact_number = ? WHERE id = ?");
                     $stmt->execute([$dept_id, $room_id, $recipient, $contact_number, $inst_id]);
 
-                    // Record an individual transaction record for each unique asset unit
+                    // Record transaction per unit.
                     $stmt = $db->prepare("INSERT INTO transactions (item_id, instance_id, type, quantity, date, department_id, room_id, recipient_name, contact_number, remarks, performed_by) VALUES (?, ?, 'DISBURSE', 1, ?, ?, ?, ?, ?, ?, ?)");
                     $stmt->execute([$item_id, $inst_id, $date, $dept_id, $room_id, $recipient, $contact_number, $remarks, $user_id]);
                     $transaction_ids[] = $db->lastInsertId();
                 }
 
-                // Sync the global inventory levels
+                // Update stock.
                 $stmt = $db->prepare("UPDATE items SET current_quantity = current_quantity - ? WHERE id = ?");
                 $stmt->execute([$quantity, $item_id]);
 
-                // Audit Trail Log
+                // Audit log.
                 $logStmt = $db->prepare("INSERT INTO audit_logs (user_id, action_type, entity_name, entity_id, description) VALUES (?, 'DISBURSE', 'Item', ?, ?)");
                 $logStmt->execute([$user_id, $item_id, "Disbursed $quantity unit(s) of {$item['name']} to $recipient"]);
             }
 
-            // Commit all database changes
+            // Commit database changes.
             $db->commit();
 
-            // Handle File Attachment Logic (Attach to the first transaction for auditing)
+            // Save attachment.
             if (!empty($transaction_ids) && isset($_FILES['attachment']) && $_FILES['attachment']['error'] === UPLOAD_ERR_OK) {
                 $file = $_FILES['attachment'];
                 
-                // SECURITY: File size validation (5MB max)
+                // 5MB limit.
                 $max_size = 5 * 1024 * 1024; // 5MB
                 if ($file['size'] > $max_size) {
                     throw new Exception("File size exceeds 5MB limit.");
                 }
                 
-                // SECURITY: MIME type validation using finfo_file
+                // MIME type check.
                 $finfo = finfo_open(FILEINFO_MIME_TYPE);
                 $mime_type = finfo_file($finfo, $file['tmp_name']);
                 finfo_close($finfo);
@@ -149,7 +138,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     throw new Exception("Invalid file type. Only JPEG, PNG, PDF, and DOC/DOCX files are allowed.");
                 }
                 
-                // SECURITY: Generate random filename to prevent path traversal
+                // Random stored filename.
                 $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
                 $allowed_exts = ['jpg', 'jpeg', 'png', 'pdf', 'doc', 'docx'];
                 
@@ -171,7 +160,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect('staff/disburse.php?' . $redirect_params);
 
         } catch (Exception $e) {
-            // Roll back all changes if an error occurs during the multi-step process
+            // Roll back on failure.
             $db->rollBack();
             $error = $e->getMessage();
         }
@@ -188,15 +177,19 @@ $page_title = 'Disburse Items';
 require_once '../partials/header.php';
 ?>
 
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Disburse Stock</h1>
+        <p class="page-subtitle">Issue stock items to departments, rooms, or recipients.</p>
+    </div>
+</div>
+
 <div class="row justify-content-center">
     <div class="col-md-9">
-        <div class="card shadow-sm border-0 mb-4">
-            <div class="card-header bg-white border-bottom py-3">
-                <h4 class="card-title mb-0">Record Stock Disbursement</h4>
-            </div>
+        <div class="card mb-4">
             <div class="card-body p-4">
                 <div class="alert alert-info border-0 small mb-4">
-                    <i class="bi bi-info-circle-fill me-2"></i> <strong>What is this form for?</strong> Use this page to issue stock out of the supply room to a specific person, department, or room. This will decrease your current stock levels.
+                    <i class="bi bi-info-circle-fill me-2"></i> Items issued here decrease current inventory levels. Fixed Assets require selecting specific unit instances.
                 </div>
                 <?php if ($error): ?>
                     <div class="alert alert-danger"><?php echo h($error); ?></div>
@@ -247,7 +240,7 @@ require_once '../partials/header.php';
 
                         <!-- Fixed Asset Scanner Add -->
                         <div id="assetSelectionSection" class="d-none mt-3 p-3 bg-white border rounded">
-                            <h6 class="fw-bold text-primary mb-3 small text-uppercase">Fixed Asset Instance Selection</h6>
+                            <h6 class="fw-bold text-accent mb-3 small text-uppercase">Fixed Asset Instance Selection</h6>
                             <div class="input-group mb-3">
                                 <span class="input-group-text"><i class="bi bi-upc-scan"></i></span>
                                 <input type="text" id="barcodeSearch" class="form-control" placeholder="Scan Barcode to Select Item Rapidly...">
@@ -264,7 +257,7 @@ require_once '../partials/header.php';
                     <!-- The Cart Array -->
                     <div class="table-responsive mb-4">
                         <table class="table table-bordered table-hover align-middle" id="cartTable">
-                            <thead class="table-light">
+                            <thead>
                                 <tr>
                                     <th>Item Name / Details</th>
                                     <th>Category</th>
@@ -274,7 +267,13 @@ require_once '../partials/header.php';
                             </thead>
                             <tbody>
                                 <tr id="emptyCartRow">
-                                    <td colspan="4" class="text-center text-muted py-4">No items added yet. Please select an item to begin.</td>
+                                    <td colspan="4">
+                                        <div class="empty-state">
+                                            <i class="bi bi-inbox"></i>
+                                            <p class="empty-title">No items added</p>
+                                            <p class="small mb-0">Select an item above to begin.</p>
+                                        </div>
+                                    </td>
                                 </tr>
                             </tbody>
                         </table>
@@ -297,8 +296,8 @@ require_once '../partials/header.php';
                     </div>
 
                     <!-- Optional Tracking Data Collapse -->
-                    <details class="mb-4 border rounded bg-light" id="optionalDetails">
-                        <summary class="p-3 fw-bold fw-semibold" style="cursor: pointer; list-style: none;">
+                    <details class="mb-4 border rounded" id="optionalDetails">
+                        <summary class="p-3 fw-semibold" style="cursor: pointer; list-style: none;">
                             <i class="bi bi-chevron-down me-2"></i> Delivery & Room Logging Info (Optional)
                         </summary>
                         <div class="p-3 border-top bg-white row g-3">
@@ -335,7 +334,7 @@ require_once '../partials/header.php';
 
                     <div class="d-flex justify-content-end gap-2 border-top pt-4">
                         <a href="../inventory/items.php" class="btn btn-light border">Cancel</a>
-                        <button type="submit" class="btn btn-primary px-4 fw-bold"><i class="bi bi-check-circle me-1"></i> Confirm Disbursement</button>
+                        <button type="submit" class="btn btn-primary px-4"><i class="bi bi-check-circle me-1"></i> Confirm Disbursement</button>
                     </div>
                 </form>
             </div>
@@ -370,7 +369,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 let html = '';
                 if(data.length > 0) {
                     data.forEach(inst => {
-                        // Check if this instance is already in the cart so we don't display it
+                        // Exclude instances already in cart.
                         if (!document.querySelector(`input[name="f_instance_ids[]"][value="${inst.id}"]`)) {
                             html += `
                                 <div class="col-md-6">
@@ -479,7 +478,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (cb.getAttribute('data-barcode').toLowerCase() === val && !cb.checked) {
                 cb.checked = true;
                 this.value = ''; // clear
-                // If using a scanner, wait a tiny bit then auto-click Add
+                        // Auto-add on barcode match.
                 setTimeout(() => addFixedAssetsBtn.click(), 100);
             }
         });
@@ -513,7 +512,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 </td>
                 <td><span class="badge bg-light text-dark border">Fixed Asset</span></td>
                 <td>
-                    <span class="badge bg-primary px-3 py-2">1 Unit</span>
+                    <span class="badge bg-secondary px-3 py-2">1 Unit</span>
                 </td>
                 <td class="text-center">
                     <button type="button" class="btn btn-sm btn-outline-danger remove-btn"><i class="bi bi-x-lg"></i></button>
@@ -544,7 +543,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    // Make <details> chevron spin
+    // Toggle details chevron.
     const details = document.getElementById('optionalDetails');
     const summary = details.querySelector('summary i');
     details.addEventListener('toggle', function() {
@@ -563,7 +562,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
-    // Auto-load items from URL (Single or Multiple Selection support)
+    // Pre-select items from URL.
     const urlParams = new URLSearchParams(window.location.search);
     let itemIdsParam = urlParams.get('item_ids') || urlParams.get('item_id');
     

@@ -1,40 +1,30 @@
 <?php
 /**
- * SFIMS Connection & Authentication Debug Tool
- * 
- * This utility script verifies:
- * 1. Database connectivity through the Database singleton.
- * 2. Existence of the 'admin' user.
- * 3. Correctness of password hashing and verification.
+ * Database connectivity self-check (development use only).
+ * Verifies the Database singleton and that the seeded admin account can authenticate.
+ * Never leaves this file reachable on a production server: delete after setup.
  */
 
-// Load database configuration
 require_once 'config/database.php';
 
-echo "<h3>SFIMS Debug Tool</h3>";
+header('Content-Type: text/plain; charset=utf-8');
 
 try {
-    $db = Database::getInstance();
-    echo "<p style='color:green;'>✅ Database connection successful!</p>";
-
-    $stmt = $db->query("SELECT * FROM users WHERE username = 'admin'");
-    $user = $stmt->fetch();
-
-    if ($user) {
-        echo "<p>User 'admin' found.</p>";
-        $passwordToTest = 'password';
-        if (password_verify($passwordToTest, $user['password_hash'])) {
-            echo "<p style='color:green;'>✅ Password 'password' verified successfully!</p>";
-        } else {
-            echo "<p style='color:red;'>❌ Password 'password' failed verification.</p>";
-            echo "<p>Current Hash in DB: " . $user['password_hash'] . "</p>";
-            echo "<p>New Hash for 'password': " . password_hash('password', PASSWORD_DEFAULT) . "</p>";
-        }
-    } else {
-        echo "<p style='color:red;'>❌ User 'admin' not found in database. Did you import database.sql?</p>";
-    }
-
+    Database::getInstance();
+    echo "database: OK\n";
 } catch (Exception $e) {
-    echo "<p style='color:red;'>❌ Connection failed: " . $e->getMessage() . "</p>";
+    echo "database: FAILED - " . $e->getMessage() . "\n";
+    exit(1);
 }
-?>
+
+$stmt = Database::getInstance()->query("SELECT password_hash FROM users WHERE username = 'admin'");
+$user = $stmt->fetch();
+
+if (!$user) {
+    echo "admin user: MISSING - import docs/database.sql\n";
+    exit(1);
+}
+
+echo password_verify('password', $user['password_hash'])
+    ? "admin user: OK (default password still set - change it)\n"
+    : "admin user: OK (password has been changed)\n";

@@ -86,7 +86,7 @@ if (!$assets) die("No condemned assets found matching the criteria.");
 </head>
 <body>
     <div class="no-print" style="text-align: right; margin-bottom: 20px;">
-        <button onclick="window.print()" style="padding: 10px 20px; cursor: pointer;">Print Form</button>
+        <button onclick="window.print()" style="padding: 10px 20px; background: #1b4332; color: #fff; border: none; border-radius: 5px; cursor: pointer;">Print Form</button>
     </div>
 
     <div class="header">

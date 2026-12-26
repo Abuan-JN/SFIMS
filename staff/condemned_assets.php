@@ -11,7 +11,7 @@
 require_once '../config/database.php';
 require_once '../config/app.php';
 
-// Auth Protection
+// Auth Protection: Redirect to login if user session is invalid
 require_role('Staff');
 
 $db = Database::getInstance();
@@ -104,8 +104,8 @@ require_once '../partials/header.php';
 
 <div class="row mb-4">
     <div class="col-md-6">
-        <h2 class="fw-bold mb-1">Condemned Assets Log</h2>
-        <p class="text-muted small mb-0">Record of items marked for disposal or out for external servicing. Staff can update status after inspection or repair.</p>
+        <h1 class="page-title">Condemned Assets Log</h1>
+        <p class="page-subtitle">Record of items marked for disposal or out for external servicing. Staff can update status after inspection or repair.</p>
     </div>
     <div class="col-md-6 text-end">
         <?php if ($total_assets > 0): ?>
@@ -113,7 +113,7 @@ require_once '../partials/header.php';
             <i class="bi bi-file-earmark-pdf me-1"></i> Print Turn Over Form
         </a>
         <?php endif; ?>
-        <button onclick="window.print()" class="btn btn-outline-dark no-print"><i class="bi bi-printer me-1"></i> Print Log</button>
+        <button onclick="window.print()" class="btn btn-outline-dark"><i class="bi bi-printer me-1"></i> Print Log</button>
     </div>
 </div>
 

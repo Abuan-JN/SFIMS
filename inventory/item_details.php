@@ -119,28 +119,16 @@ $page_title = 'Item Details - ' . $item['name'];
 require_once '../partials/header.php';
 ?>
 
-<div class="row mb-4">
-    <div class="col-md-8">
-        <nav aria-label="breadcrumb">
-            <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="items.php">Inventory</a></li>
-                <li class="breadcrumb-item active">
-                    <?php echo h($item['name']); ?>
-                </li>
-            </ol>
-        </nav>
-        <h2 class="fw-bold">
-            <?php echo h($item['name']); ?>
-        </h2>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Item Details - <?php echo h($item['name']); ?></h1>
+        <p class="page-subtitle">Specifications, instance inventory, and transaction history.</p>
     </div>
-    <div class="col-md-4 d-flex justify-content-md-end gap-2 flex-nowrap">
+    <div class="page-actions">
         <?php if (in_array($_SESSION['role'], ['Admin', 'Inventory Staff'])): ?>
-            <a href="../staff/items_edit.php?id=<?php echo $item['id']; ?>" class="btn btn-outline-secondary"><i
-                    class="bi bi-pencil me-1"></i> Edit</a>
-            <a href="../staff/receive.php?item_id=<?php echo $item['id']; ?>" class="btn btn-primary"><i
-                    class="bi bi-plus-lg me-1"></i> Receive</a>
-            <a href="../staff/disburse.php?item_id=<?php echo $item['id']; ?>" class="btn btn-warning"><i
-                    class="bi bi-box-arrow-right me-1"></i> Disburse</a>
+            <a href="../staff/items_edit.php?id=<?php echo $item['id']; ?>" class="btn btn-outline-secondary"><i class="bi bi-pencil me-1"></i> Edit</a>
+            <a href="../staff/receive.php?item_id=<?php echo $item['id']; ?>" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i> Receive</a>
+            <a href="../staff/disburse.php?item_id=<?php echo $item['id']; ?>" class="btn btn-outline-danger"><i class="bi bi-box-arrow-right me-1"></i> Disburse</a>
         <?php endif; ?>
     </div>
 </div>
@@ -148,7 +136,7 @@ require_once '../partials/header.php';
 <div class="row g-4">
     <!-- Item Column -->
     <div class="col-lg-4">
-        <div class="card shadow-sm border-0 mb-4">
+        <div class="card mb-4">
             <div class="card-header bg-white border-bottom py-3">
                 <h5 class="card-title mb-0">Item Information</h5>
             </div>
@@ -163,7 +151,7 @@ require_once '../partials/header.php';
                 <div class="row">
                     <div class="col-6 mb-3">
                         <label class="text-muted small text-uppercase fw-bold">Category</label>
-                        <p class="mb-0"><span class="badge bg-info text-dark">
+                        <p class="mb-0"><span class="badge bg-success text-dark">
                                 <?php echo h($item['category_name']); ?>
                             </span></p>
                     </div>
@@ -175,13 +163,13 @@ require_once '../partials/header.php';
                     </div>
                 </div>
                 <div class="row">
-                    <div class="col-6">
+                    <div class="col-6 mb-3">
                         <label class="text-muted small text-uppercase fw-bold">Threshold</label>
                         <p class="mb-0">
                             <?php echo $item['threshold_quantity']; ?>
                         </p>
                     </div>
-                    <div class="col-6">
+                    <div class="col-6 mb-3">
                         <label class="text-muted small text-uppercase fw-bold">Stock Level</label>
                         <p class="mb-0">
                             <?php if ($item['category_name'] === 'Fixed Assets'): ?>
@@ -199,14 +187,14 @@ require_once '../partials/header.php';
             </div>
         </div>
 
-        <div class="card shadow-sm border-0 bg-primary text-white">
+        <div class="card mb-4">
             <div class="card-body text-center py-4">
                 <h6 class="text-uppercase small mb-2 opacity-75">Current Inventory</h6>
                 <h1 class="display-3 fw-bold mb-0">
                     <?php echo $item['current_quantity']; ?>
                 </h1>
                 <p class="mb-0 opacity-75">
-                    <?php echo h($item['uom']); ?>(s) available
+                    <?php echo h($item['uom']); ?> (s) available
                 </p>
                 <?php if ($item['current_quantity'] <= $item['threshold_quantity']): ?>
                     <div class="mt-3 badge bg-danger p-2"><i class="bi bi-exclamation-triangle me-1"></i> Low Stock Alert
@@ -219,7 +207,7 @@ require_once '../partials/header.php';
     <!-- History/Instances Column -->
     <div class="col-lg-8">
         <?php if ($item['category_name'] === 'Fixed Assets'): ?>
-            <div class="card shadow-sm border-0 mb-4">
+            <div class="card mb-4">
                 <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center py-3">
                     <div>
                         <h5 class="card-title mb-0">Asset Instances <span class="badge bg-secondary ms-1"><?php echo $instance_counts['all'] ?? 0; ?></span></h5>
@@ -228,7 +216,7 @@ require_once '../partials/header.php';
                             $status_tabs = [
                                 'all'           => ['label' => 'All',           'color' => 'secondary'],
                                 'in-stock'      => ['label' => 'In Stock',      'color' => 'success'],
-                                'issued'        => ['label' => 'Issued',        'color' => 'primary'],
+                                'issued'        => ['label' => 'Issued',        'color' => 'secondary'],
                                 'under repair'  => ['label' => 'Under Repair',  'color' => 'warning'],
                                 'condemned-serviced' => ['label' => 'Servicing','color' => 'danger'],
                                 'condemned-trash'    => ['label' => 'Disposed', 'color' => 'dark'],
@@ -241,7 +229,7 @@ require_once '../partials/header.php';
                                 $text_class = $active ? 'text-white' : 'text-dark';
                             ?>
                             <a class="btn btn-sm btn-outline-<?php echo $tab['color']; ?> me-1 <?php echo $active; ?> <?php echo $text_class; ?> py-0"
-                                href="?id=<?php echo $id; ?>&instance_status=<?php echo urlencode($status_key); ?>&inst_search=<?php echo urlencode($inst_search); ?>&inst_page=1&tx_page=<?php echo $tx_page; ?>">
+                                href="?id=<?php echo $id; ?>&instance_status=<?php echo urlencode($status_key); ?>&inst_search=<?php urlencode($inst_search); ?>&inst_page=1&tx_page=<?php echo $tx_page; ?>">
                                 <?php echo $tab['label']; ?>
                                 <span class="badge bg-<?php echo $tab['color']; ?> ms-1"><?php echo $cnt; ?></span>
                             </a>
@@ -267,7 +255,7 @@ require_once '../partials/header.php';
                 <div class="card-body p-0">
                     <div class="table-responsive">
                         <table class="table table-hover align-middle mb-0">
-                            <thead class="bg-light">
+                            <thead>
                                 <tr>
                                     <th class="ps-4">Barcode</th>
                                     <th>Serial No.</th>
@@ -280,7 +268,7 @@ require_once '../partials/header.php';
                                 <?php if ($instances): ?>
                                     <?php foreach ($instances as $instance): ?>
                                         <tr>
-                                            <td class="ps-4 fw-mono">
+                                            <td class="ps-4 mono">
                                                 <img src="https://barcode.tec-it.com/barcode.ashx?data=<?php echo urlencode($instance['barcode_value']); ?>&code=Code128&multiplebarcodes=false&translate-esc=false&unit=Fit&dpi=96&imagetype=Png&rotation=0&color=%23000000&bgcolor=%23ffffff&qunit=Mm&quiet=0" alt="<?php echo h($instance['barcode_value']); ?>" style="max-height: 40px; border-radius: 4px; background: white; padding: 2px;">
                                                 <div class="small text-muted mt-1"><?php echo h($instance['barcode_value']); ?></div>
                                             </td>
@@ -291,7 +279,7 @@ require_once '../partials/header.php';
                                                 <span class="badge bg-<?php
                                                 echo match ($instance['status']) {
                                                     'in-stock' => 'success',
-                                                    'issued' => 'primary',
+                                                    'issued' => 'dark',
                                                     'under repair' => 'warning',
                                                     'disposed' => 'danger',
                                                     'lost' => 'dark',
@@ -326,10 +314,14 @@ require_once '../partials/header.php';
                                             </td>
                                         </tr>
                                     <?php endforeach; ?>
-                <?php if (!$instances): ?>
+                                <?php else: ?>
                                     <tr>
-                                        <td colspan="5" class="text-center py-4 text-muted">
-                                        <?php echo $instance_status_filter !== 'all' ? 'No instances match this status filter.' : 'No instances found. Receive stock to generate barcodes.'; ?>
+                                        <td colspan="5">
+                                            <div class="empty-state">
+                                                <i class="bi bi-box-seam"></i>
+                                                <p class="empty-title">No instances found.</p>
+                                                <p class="small mb-0">Try adjusting your filters.</p>
+                                            </div>
                                         </td>
                                     </tr>
                                 <?php endif; ?>
@@ -337,7 +329,7 @@ require_once '../partials/header.php';
                         </table>
                     </div>
                     <?php if ($inst_total_pages > 1): ?>
-                    <div class="card-footer bg-white d-flex justify-content-between align-items-center py-2 px-4">
+                    <div class="card-footer d-flex justify-content-between align-items-center py-2 px-4">
                         <small class="text-muted">Showing <?php echo $inst_offset + 1; ?>–<?php echo min($inst_offset + $inst_per_page, $total_instances); ?> of <?php echo $total_instances; ?> instances</small>
                         <nav>
                             <ul class="pagination pagination-sm mb-0">
@@ -359,20 +351,18 @@ require_once '../partials/header.php';
                         </nav>
                     </div>
                     <?php endif; ?>
+                </div>
             </div>
         <?php endif; ?>
 
-            </div>
-        <?php endif; ?>
-
-        <div class="card shadow-sm border-0">
+        <div class="card mb-4">
             <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center py-3">
                 <h5 class="card-title mb-0">Transaction History <span class="text-muted small fw-normal">(<?php echo $total_transactions; ?> total)</span></h5>
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
-                        <thead class="bg-light">
+                        <thead>
                             <tr>
                                 <th class="ps-4">Date</th>
                                 <th>Type</th>
@@ -390,7 +380,7 @@ require_once '../partials/header.php';
                                         </td>
                                         <td>
                                             <span
-                                                class="badge <?php echo $tx['type'] === 'RECEIVE' ? 'bg-success' : ($tx['type'] === 'DISBURSE' ? 'bg-danger' : ($tx['type'] === 'MOVE' ? 'bg-info' : 'bg-secondary')); ?>">
+                                                class="badge <?php echo $tx['type'] === 'RECEIVE' ? 'bg-success' : ($tx['type'] === 'DISBURSE' ? 'bg-danger' : ($tx['type'] === 'MOVE' ? 'bg-warning text-dark' : 'bg-secondary')); ?>">
                                                 <?php echo $tx['type']; ?>
                                             </span>
                                         </td>
@@ -421,7 +411,7 @@ require_once '../partials/header.php';
                 </div>
             </div>
             <?php if ($tx_total_pages > 1): ?>
-            <div class="card-footer bg-white d-flex justify-content-between align-items-center py-2">
+            <div class="card-footer d-flex justify-content-between align-items-center py-2">
                 <small class="text-muted">Page <?php echo $tx_page; ?> of <?php echo $tx_total_pages; ?> (<?php echo $total_transactions; ?> records)</small>
                 <nav>
                     <ul class="pagination pagination-sm mb-0">
@@ -443,8 +433,8 @@ require_once '../partials/header.php';
                 </nav>
             </div>
             <?php else: ?>
-            <div class="card-footer bg-white text-center py-3">
-                <a href="transactions.php?item_id=<?php echo $item['id']; ?>" class="text-decoration-none small">View All Transactions <i class="bi bi-arrow-right"></i></a>
+            <div class="card-footer text-center py-3">
+                <a href="transactions.php?item_id=<?php echo $item['id']; ?>" class="text-decoration-none small">View all transactions <i class="bi bi-arrow-right"></i></a>
             </div>
             <?php endif; ?>
         </div>

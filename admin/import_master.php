@@ -1,14 +1,11 @@
 <?php
 /**
- * Unified Master Data Importer (CSV)
- * 
- * Supports bulk creation of Buildings, Rooms, Departments, and Sub-Categories.
+ * CSV import for master data: buildings, rooms, departments, sub-categories.
  */
 
 require_once '../config/database.php';
 require_once '../config/app.php';
 
-// Auth Protection
 require_role('Admin');
 
 $db = Database::getInstance();
@@ -22,7 +19,7 @@ if (!in_array($type, $allowed_types)) {
     redirect('dashboard.php');
 }
 
-// Map types to display names and guidelines
+// type to display names and guidelines
 $meta = [
     'buildings' => [
         'title' => 'Buildings',
@@ -152,19 +149,23 @@ $page_title = 'Import ' . $current_meta['title'];
 require_once '../partials/header.php';
 ?>
 
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Import <?php echo $current_meta['title']; ?> (CSV)</h1>
+        <p class="page-subtitle">Bulk-create <?php echo strtolower($current_meta['title']); ?> from an uploaded file.</p>
+    </div>
+</div>
+
 <div class="row justify-content-center">
     <div class="col-md-6">
-        <div class="card shadow-sm border-0">
-            <div class="card-header bg-white border-bottom py-3">
-                <h4 class="card-title mb-0">Import <?php echo $current_meta['title']; ?> (CSV)</h4>
-            </div>
+        <div class="card">
             <div class="card-body p-4">
                 <?php if ($error): ?>
                     <div class="alert alert-danger"><?php echo h($error); ?></div>
                 <?php endif; ?>
 
-                <div class="alert alert-info border-0 shadow-none">
-                    <h6 class="fw-bold"><i class="bi bi-info-circle me-1"></i> Data Guidelines</h6>
+                <div class="alert alert-info">
+                    <h6 class="fw-bold"><i class="bi bi-info-circle me-1"></i> Data guidelines</h6>
                     <ul class="mb-0 small">
                         <?php foreach ($current_meta['guidelines'] as $guide): ?>
                             <li><?php echo h($guide); ?></li>
@@ -177,16 +178,16 @@ require_once '../partials/header.php';
                 <form method="POST" enctype="multipart/form-data" class="mt-4">
                     <?php csrf_field(); ?>
                     <div class="mb-4">
-                        <label class="form-label fw-bold">Select CSV File</label>
+                        <label class="form-label">CSV file</label>
                         <input type="file" name="csv_file" class="form-control" accept=".csv" required>
                     </div>
 
                     <div class="d-grid gap-2">
-                        <button type="submit" class="btn btn-primary btn-lg">Run Import Process</button>
+                        <button type="submit" class="btn btn-primary btn-lg">Run import</button>
                         <a href="data:text/csv;charset=utf-8,<?php echo rawurlencode($current_meta['template']); ?>" download="import_<?php echo $type; ?>_template.csv" class="btn btn-outline-success">
-                            <i class="bi bi-download me-1"></i>Download Template CSV
+                            <i class="bi bi-download me-1"></i> Download template CSV
                         </a>
-                        <a href="<?php echo $type; ?>.php" class="btn btn-light border">Cancel & Back</a>
+                        <a href="<?php echo $type; ?>.php" class="btn btn-outline-secondary">Cancel</a>
                     </div>
                 </form>
             </div>

@@ -1,30 +1,23 @@
 <?php
 /**
- * Item Catalog Creation
- * 
- * Manages the addition of new item types to the master inventory list.
- * 1. Collects basic metadata (Name, Category, UoM).
- * 2. Sets a 'Low Stock Threshold' for automated dashboard alerts.
- * 3. Initializes the item with zero quantity (In-stock occurs via 'Receive').
- * 4. Logs the creation event in the audit trail.
+ * Add catalog items — single form or CSV bulk import.
  */
 
 require_once '../config/database.php';
 require_once '../config/app.php';
 
-// Auth Protection
 require_role('Staff');
 
 $db = Database::getInstance();
 $error = '';
 $success = '';
 
-// Process the new item form
+// Process form.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Validate CSRF token
     verify_csrf_token($_POST['csrf_token'] ?? '');
 
-    // Case 1: CSV Bulk Import
+    // CSV bulk import.
     if (isset($_FILES['csv_file'])) {
         $file = $_FILES['csv_file'];
         if ($file['error'] === UPLOAD_ERR_OK) {
@@ -47,19 +40,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     if (empty($name) || empty($category_name)) continue;
 
-                    // 1. Check for duplicates
+                    // Skip duplicate names.
                     $stmt = $db->prepare("SELECT id FROM items WHERE name = ?");
                     $stmt->execute([$name]);
                     if ($stmt->fetch()) continue;
 
-                    // 2. Resolve Category
+                    // Resolve category.
                     $stmt = $db->prepare("SELECT id FROM categories WHERE name = ?");
                     $stmt->execute([$category_name]);
                     $cat = $stmt->fetch();
                     if (!$cat) continue;
                     $cat_id = $cat['id'];
 
-                    // 3. Resolve Sub-Category (Optional)
+                    // Resolve sub-category (optional).
                     $sub_cat_id = null;
                     if (!empty($sub_category_name)) {
                         $stmt = $db->prepare("SELECT id FROM sub_categories WHERE category_id = ? AND name = ?");
@@ -70,12 +63,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         }
                     }
 
-                    // 4. Insert Item
+                    // Insert item.
                     $stmt = $db->prepare("INSERT INTO items (name, description, category_id, sub_category_id, uom, threshold_quantity, current_quantity) VALUES (?, ?, ?, ?, ?, ?, 0)");
                     $stmt->execute([$name, $description, $cat_id, $sub_cat_id, $uom, $threshold]);
                     $item_id = $db->lastInsertId();
 
-                    // 5. Audit Log
+                    // Audit log.
                     $logStmt = $db->prepare("INSERT INTO audit_logs (user_id, action_type, entity_name, entity_id, description) VALUES (?, 'ITEM_IMPORT', 'Item', ?, ?)");
                     $logStmt->execute([$_SESSION['user_id'], $item_id, "Imported item via CSV: $name"]);
 
@@ -94,7 +87,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = "File upload failed.";
         }
     } 
-    // Case 2: Single Item Add
+    // Single item add.
     else {
         $name = trim($_POST['name'] ?? '');
         $description = trim($_POST['description'] ?? '');
@@ -110,12 +103,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($stmt->fetchColumn() > 0) {
                 $error = "An item with this name already exists.";
             } else {
-                // Insert into master items table
                 $stmt = $db->prepare("INSERT INTO items (name, description, category_id, sub_category_id, uom, threshold_quantity, current_quantity) VALUES (?, ?, ?, ?, ?, ?, 0)");
                 if ($stmt->execute([$name, $description, $category_id, $sub_category_id, $uom, $threshold])) {
                     $itemId = $db->lastInsertId();
 
-                    // Record the action for security auditing
+                    // Audit log.
                     $logStmt = $db->prepare("INSERT INTO audit_logs (user_id, action_type, entity_name, entity_id, description) VALUES (?, 'ITEM_CREATE', 'Item', ?, ?)");
                     $logStmt->execute([$_SESSION['user_id'], $itemId, "Created new item: $name"]);
 
@@ -137,24 +129,32 @@ $page_title = $is_import ? 'Import Catalog Items' : 'Add New Item';
 require_once '../partials/header.php';
 ?>
 
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><?php echo h($page_title); ?></h1>
+        <p class="page-subtitle">
+            <?php echo $is_import ? 'Register multiple catalog items from a CSV file.' : 'Register a new item type in the master catalog.'; ?>
+        </p>
+    </div>
+    <div class="page-actions">
+        <?php if ($is_import): ?>
+            <a href="items_add.php" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-plus-circle me-1"></i> Add Single Item
+            </a>
+        <?php else: ?>
+            <a href="items_add.php?mode=import" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-cloud-upload me-1"></i> Bulk Import
+            </a>
+        <?php endif; ?>
+    </div>
+</div>
+
 <div class="row justify-content-center">
     <div class="col-md-8">
-        <div class="card shadow-sm border-0">
-            <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
-                <h4 class="card-title mb-0"><?php echo h($page_title); ?></h4>
-                <?php if ($is_import): ?>
-                    <a href="items_add.php" class="btn btn-sm btn-outline-secondary">
-                        <i class="bi bi-plus-circle me-1"></i> Add Single Item
-                    </a>
-                <?php else: ?>
-                    <a href="items_add.php?mode=import" class="btn btn-sm btn-outline-primary">
-                        <i class="bi bi-cloud-upload me-1"></i> Bulk Import
-                    </a>
-                <?php endif; ?>
-            </div>
+        <div class="card">
             <div class="card-body p-4">
                 <div class="alert alert-info border-0 small mb-4">
-                    <i class="bi bi-info-circle-fill me-2"></i> <strong>What is this form for?</strong> Use this page to register a brand-new item type into the catalog. To add stock to an existing item, use the <strong>Receive Stock</strong> page.
+                    <i class="bi bi-info-circle-fill me-2"></i> Register a new item type in the catalog. To add stock to an existing item, use the <strong>Receive Stock</strong> page.
                 </div>
                 <?php if ($error): ?>
                     <div class="alert alert-danger">
@@ -218,7 +218,7 @@ require_once '../partials/header.php';
                     </div>
                 </form>
                 <?php else: ?>
-                    <div class="alert alert-info border-0 shadow-none">
+                    <div class="alert alert-info border-0">
                         <h6 class="fw-bold"><i class="bi bi-info-circle me-1"></i> Bulk Import Guidelines</h6>
                         <ul class="mb-0 small">
                             <li>The first row of your CSV must be headers.</li>
@@ -240,7 +240,7 @@ require_once '../partials/header.php';
 
                         <div class="d-grid gap-2">
                             <button type="submit" class="btn btn-primary btn-lg">
-                                <i class="bi bi-cloud-upload me-2"></i>Run Import Process
+                                <i class="bi bi-cloud-upload me-2"></i>Run Import
                             </button>
                             <a href="data:text/csv;charset=utf-8,Name,Category,Sub-Category,UOM,Threshold,Description%0ALaptop%20X1,Fixed%20Assets,Laptop,set,5,Modern%20workstation" download="sfims_catalog_template.csv" class="text-center small text-decoration-none py-2">
                                 <i class="bi bi-download me-1"></i>Download Template CSV
@@ -253,8 +253,8 @@ require_once '../partials/header.php';
     </div>
 </div>
 
-<?php 
-// Fetch all sub-categories to use in JS
+<?php
+// Sub-category data for the JS filter.
 $allSubCats = $db->query("SELECT * FROM sub_categories ORDER BY name ASC")->fetchAll(PDO::FETCH_ASSOC);
 ?>
 <script>

@@ -8,7 +8,6 @@
 require_once '../config/database.php';
 require_once '../config/app.php';
 
-// Auth Protection
 require_role();
 
 $db = Database::getInstance();
@@ -37,21 +36,23 @@ $page_title = 'Transaction Attachments';
 require_once '../partials/header.php';
 ?>
 
-<div class="row mb-4 align-items-center">
-    <div class="col-md-8">
-        <h2 class="fw-bold"><i class="bi bi-paperclip me-2"></i>Attachments</h2>
-        <p class="text-muted">Transaction for <strong><?php echo h($tx['item_name']); ?></strong> on <?php echo date('M d, Y', strtotime($tx['date'])); ?></p>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Attachments</h1>
+        <p class="page-subtitle">
+            Transaction for <strong><?php echo h($tx['item_name']); ?></strong> on <?php echo date('M d, Y', strtotime($tx['date'])); ?>
+        </p>
     </div>
-    <div class="col-md-4 text-end">
+    <div class="page-actions">
         <a href="../inventory/transactions.php" class="btn btn-outline-secondary">Back to Transactions</a>
     </div>
 </div>
 
-<div class="card shadow-sm border-0">
+<div class="card">
     <div class="card-body">
         <?php if ($attachments): ?>
             <div class="table-responsive">
-                <table class="table align-middle">
+                <table class="table table-hover align-middle">
                     <thead>
                         <tr>
                             <th>Filename</th>
@@ -82,7 +83,11 @@ require_once '../partials/header.php';
                 </table>
             </div>
         <?php else: ?>
-            <p class="text-center py-5 text-muted">No attachments found for this transaction.</p>
+            <div class="empty-state">
+                <i class="bi bi-inbox"></i>
+                <p class="empty-title">No attachments found</p>
+                <p class="small mb-0">Files uploaded with this transaction will appear here.</p>
+            </div>
         <?php endif; ?>
     </div>
 </div>

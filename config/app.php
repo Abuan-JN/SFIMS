@@ -64,7 +64,7 @@ if (isset($_SESSION['user_id'])) {
 // BASE_URL is the root web path of the application.
 // Ensure this matches your project's directory structure in htdocs.
 // define('BASE_URL', 'http://sfims-plmun.kesug.com/sfims/');
-define('BASE_URL', 'http://localhost/SoftEn/SFIMS/');
+define('BASE_URL', 'http://localhost/SFIMS/');
 
 /**
  * redirect()

@@ -1,17 +1,11 @@
 <?php
 /**
- * Transaction History Module
- * 
- * Provides a system-wide audit trail for all inventory movements.
- * Users can view and filter history by:
- * - Transaction Type (RECEIVE, DISBURSE, MOVE, CONDEMN)
- * - Specific Item ID
+ * Transaction history with type, item, and date range filters.
  */
 
 require_once '../config/database.php';
 require_once '../config/app.php';
 
-// Auth Protection: Redirect to login if user session is invalid
 require_role('Staff');
 
 $db = Database::getInstance();
@@ -84,14 +78,12 @@ $page_title = 'Transaction History';
 require_once '../partials/header.php';
 ?>
 
-<div class="row mb-4 align-items-center">
-    <div class="col-md-6">
-        <h2 class="fw-bold mb-1">Transaction History
-            <span class="badge bg-secondary ms-2" style="font-size:0.75rem!important;vertical-align:middle;"><?php echo $total_tx; ?></span>
-        </h2>
-        <p class="text-muted small mb-0">View a chronological record of all stock movements across the system.</p>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Transaction History <span class="badge bg-secondary ms-2"><?php echo $total_tx; ?></span></h1>
+        <p class="page-subtitle">Chronological record of all stock movements across the system.</p>
     </div>
-    <div class="col-md-6 text-end">
+    <div class="page-actions">
         <div class="btn-group">
             <a href="transactions.php" class="btn btn-outline-secondary <?php echo !$type ? 'active' : ''; ?>">All</a>
             <a href="transactions.php?type=RECEIVE"
@@ -106,7 +98,7 @@ require_once '../partials/header.php';
     </div>
 </div>
 
-<div class="card shadow-sm border-0 mb-4">
+<div class="card mb-4">
     <div class="card-body">
         <form method="GET" class="row g-2 align-items-end">
             <input type="hidden" name="type" value="<?php echo h($type); ?>">
@@ -130,11 +122,11 @@ require_once '../partials/header.php';
     </div>
 </div>
 
-<div class="card shadow-sm border-0">
+<div class="card">
     <div class="card-body p-0">
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead class="bg-light">
+                <thead>
                     <tr>
                         <th class="ps-4">Date</th>
                         <th>Item</th>
@@ -163,7 +155,7 @@ require_once '../partials/header.php';
                                     $badge_class = 'bg-secondary';
                                     if($tx['type'] === 'RECEIVE') $badge_class = 'bg-success';
                                     if($tx['type'] === 'DISBURSE') $badge_class = 'bg-danger';
-                                    if($tx['type'] === 'MOVE') $badge_class = 'bg-info';
+                                    if($tx['type'] === 'MOVE') $badge_class = 'bg-warning text-dark';
                                     if($tx['type'] === 'CONDEMN') $badge_class = 'bg-dark';
                                     ?>
                                     <span class="badge <?php echo $badge_class; ?>">
@@ -182,7 +174,7 @@ require_once '../partials/header.php';
                                             <br><small class="text-muted"><?php echo h($tx['building_name'] . ' - ' . $tx['room_name']); ?></small>
                                         <?php endif; ?>
                                         <?php if($tx['recipient_name']): ?>
-                                            <br><small class="text-muted">Recp: <?php echo h($tx['recipient_name']); ?></small>
+                                            <br><small class="text-muted">Recipient: <?php echo h($tx['recipient_name']); ?></small>
                                         <?php endif; ?>
                                     <?php else: ?>
                                         --
@@ -194,7 +186,7 @@ require_once '../partials/header.php';
                                 <td class="text-end pe-4">
                                     <div class="btn-group">
                                         <?php if ($tx['attachment_count'] > 0): ?>
-                                            <a href="../staff/view_attachments.php?tx_id=<?php echo $tx['id']; ?>" class="btn btn-sm btn-outline-info" title="View Attachments">
+                                            <a href="../staff/view_attachments.php?tx_id=<?php echo $tx['id']; ?>" class="btn btn-sm btn-outline-secondary" title="View attachments">
                                                 <i class="bi bi-paperclip"></i>
                                             </a>
                                         <?php endif; ?>
@@ -210,10 +202,12 @@ require_once '../partials/header.php';
                         <?php endforeach; ?>
                     <?php else: ?>
                         <tr>
-                            <td colspan="7" class="text-center py-5">
-                                <i class="bi bi-clock-history text-muted" style="font-size:3rem;"></i>
-                                <p class="fw-bold mt-3 mb-1">No transactions found</p>
-                                <p class="text-muted small mb-0"><?php echo ($type || $date_from || $date_to) ? 'No records match the selected filters.' : 'No transactions have been recorded yet.'; ?></p>
+                            <td colspan="7">
+                                <div class="empty-state">
+                                    <i class="bi bi-clock-history"></i>
+                                    <p class="empty-title">No transactions found</p>
+                                    <p class="small mb-0"><?php echo ($type || $date_from || $date_to) ? 'No records match the selected filters.' : 'No transactions have been recorded yet.'; ?></p>
+                                </div>
                             </td>
                         </tr>
                     <?php endif; ?>
@@ -222,7 +216,7 @@ require_once '../partials/header.php';
         </div>
     </div>
     <?php if ($total_pages > 1): ?>
-    <div class="card-footer d-flex justify-content-between align-items-center bg-white py-2 border-top">
+    <div class="card-footer d-flex justify-content-between align-items-center py-2">
         <small class="text-muted">Showing <?php echo $offset + 1; ?>–<?php echo min($offset + $per_page, $total_tx); ?> of <?php echo $total_tx; ?></small>
         <nav>
             <ul class="pagination pagination-sm mb-0">

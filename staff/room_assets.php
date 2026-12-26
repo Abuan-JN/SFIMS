@@ -12,7 +12,7 @@
 require_once '../config/database.php';
 require_once '../config/app.php';
 
-// Auth Protection
+// Auth Protection: Redirect to login if user session is invalid
 require_role('Staff');
 
 $db = Database::getInstance();
@@ -39,19 +39,19 @@ $page_title = 'Assets per Room';
 require_once '../partials/header.php';
 ?>
 
-<div class="row mb-4">
-    <div class="col-md-6">
-        <h2 class="fw-bold mb-1">Room Assets Inventory</h2>
-        <p class="text-muted small mb-0">Track and manage fixed assets assigned to specific physical rooms.</p>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Room Assets Inventory</h1>
+        <p class="page-subtitle">Track and manage fixed assets assigned to specific physical rooms.</p>
     </div>
-    <?php if ($room_id): ?>
-    <div class="col-md-6 text-end">
-        <button onclick="window.print()" class="btn btn-outline-dark no-print"><i class="bi bi-printer me-1"></i> Print Room List</button>
+    <div class="page-actions">
+        <?php if ($room_id): ?>
+            <button onclick="window.print()" class="btn btn-outline-dark"><i class="bi bi-printer me-1"></i> Print Room List</button>
+        <?php endif; ?>
     </div>
-    <?php endif; ?>
 </div>
 
-<div class="card shadow-sm mb-4 no-print">
+<div class="card mb-4">
     <div class="card-body">
         <form method="GET" class="row g-3">
             <div class="col-md-8">
@@ -106,10 +106,12 @@ require_once '../partials/header.php';
                             <?php endforeach; ?>
                         <?php else: ?>
                             <tr>
-                                <td colspan="5" class="text-center py-5">
-                                    <i class="bi bi-door-open text-muted" style="font-size:3rem;"></i>
-                                    <p class="fw-bold mt-3 mb-1">No assets found</p>
-                                    <p class="text-muted small mb-0">No assets are currently located in this room.</p>
+                                <td colspan="5">
+                                    <div class="empty-state">
+                                        <i class="bi bi-door-open"></i>
+                                        <p class="empty-title">No assets found</p>
+                                        <p class="small mb-0">No assets are currently located in this room.</p>
+                                    </div>
                                 </td>
                             </tr>
                         <?php endif; ?>
@@ -120,11 +122,6 @@ require_once '../partials/header.php';
     </div>
 <?php endif; ?>
 
-<style>
-@media print {
-    .no-print, .navbar { display: none !important; }
-    .card { box-shadow: none !important; border: 1px solid #ddd !important; }
-}
-</style>
+
 
 <?php require_once '../partials/footer.php'; ?>

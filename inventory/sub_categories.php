@@ -118,11 +118,12 @@ $page_title = 'Manage Sub-Categories';
 require_once '../partials/header.php';
 ?>
 
-<div class="row mb-4">
-    <div class="col-md-6">
-        <h2 class="fw-bold">Manage Sub-Categories</h2>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Manage Sub-Categories</h1>
+        <p class="page-subtitle">Create and manage secondary classifications for inventory items.</p>
     </div>
-    <div class="col-md-6 text-end">
+    <div class="page-actions">
         <div class="btn-group">
             <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#bulkAddSubCategoryModal">
                 <i class="bi bi-list-task me-1"></i> Bulk Add
@@ -143,11 +144,11 @@ require_once '../partials/header.php';
     <div class="alert alert-danger"><?php echo h($error); ?></div>
 <?php endif; ?>
 
-<div class="card shadow-sm border-0">
+<div class="card mb-4">
     <div class="card-body p-0">
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead class="bg-light">
+                <thead>
                     <tr>
                         <th class="ps-4">ID</th>
                         <th>Parent Category</th>
@@ -162,7 +163,7 @@ require_once '../partials/header.php';
                             <tr>
                                 <td class="ps-4"><?php echo $sc['id']; ?></td>
                                 <td><?php echo h($sc['category_name']); ?></td>
-                                <td class="fw-semibold text-primary"><?php echo h($sc['name']); ?></td>
+                                <td class="fw-semibold text-accent"><?php echo h($sc['name']); ?></td>
                                 <td><?php echo date('M d, Y', strtotime($sc['created_at'])); ?></td>
                                 <td class="text-end pe-4">
                                     <form method="POST" action="" class="d-inline">
@@ -177,9 +178,12 @@ require_once '../partials/header.php';
                         <?php endforeach; ?>
                     <?php else: ?>
                         <tr>
-                            <td colspan="5" class="text-center py-5 text-muted">
-                                <i class="bi bi-inbox fs-1 d-block mb-3"></i>
-                                No sub-categories found.
+                            <td colspan="5">
+                                <div class="empty-state">
+                                    <i class="bi bi-inbox"></i>
+                                    <p class="empty-title">No sub-categories found.</p>
+                                    <p class="small mb-0">Try adding a new sub-category.</p>
+                                </div>
                             </td>
                         </tr>
                     <?php endif; ?>
@@ -194,7 +198,7 @@ require_once '../partials/header.php';
     <div class="modal-dialog">
         <form method="POST" class="modal-content text-dark">
             <?php csrf_field(); ?>
-            <div class="modal-header bg-primary text-white">
+            <div class="modal-header bg-success text-white">
                 <h5 class="modal-title"><i class="bi bi-plus-circle me-2"></i>Add New Sub-Category</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
@@ -226,7 +230,7 @@ require_once '../partials/header.php';
     <div class="modal-dialog">
         <form method="POST" class="modal-content text-dark">
             <?php csrf_field(); ?>
-            <div class="modal-header bg-info text-white">
+            <div class="modal-header bg-success text-white">
                 <h5 class="modal-title"><i class="bi bi-list-task me-2"></i>Bulk Add Sub-Categories</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
@@ -250,7 +254,7 @@ require_once '../partials/header.php';
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                <button type="submit" name="bulk_add_sub_category" class="btn btn-info px-4">Bulk Save</button>
+                <button type="submit" name="bulk_add_sub_category" class="btn btn-primary px-4">Bulk Save</button>
             </div>
         </form>
     </div>

@@ -1,22 +1,15 @@
 <?php
 /**
- * Item Catalog Editor
- * 
- * Handles modifications to existing item types in the master list.
- * 1. Updates core metadata and stock thresholds.
- * 2. Supports deactivating items (Soft Delete) by changing status to 'inactive'.
- * 3. Redirection to the item details page upon successful update.
- * 4. Logs the update for administrative history.
+ * Edit a catalog item's metadata and stock threshold.
  */
 
 require_once '../config/database.php';
 require_once '../config/app.php';
 
-// Auth Protection
 require_role('Staff');
 
 $db = Database::getInstance();
-$id = (int) ($_GET['id'] ?? 0); // Targeted master Item ID
+$id = (int) ($_GET['id'] ?? 0); // Master item ID
 
 if (!$id) {
     set_flash_message('danger', 'Invalid item ID.');
@@ -26,7 +19,7 @@ if (!$id) {
 $error = '';
 $success = '';
 
-// Pre-load existing data for the edit form fields
+// Load the item.
 $stmt = $db->prepare("SELECT * FROM items WHERE id = ?");
 $stmt->execute([$id]);
 $item = $stmt->fetch();
@@ -36,7 +29,7 @@ if (!$item) {
     redirect('inventory/items.php');
 }
 
-// Process the update request
+// Process update.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Validate CSRF token
     verify_csrf_token($_POST['csrf_token'] ?? '');
@@ -51,7 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = $db->prepare("UPDATE items SET name = ?, description = ?, category_id = ?, uom = ?, threshold_quantity = ? WHERE id = ?");
         if ($stmt->execute([$name, $description, $category_id, $uom, $threshold, $id])) {
 
-            // Record the change in the administrative audit log
+            // Audit log.
             $logStmt = $db->prepare("INSERT INTO audit_logs (user_id, action_type, entity_name, entity_id, description) VALUES (?, 'ITEM_UPDATE', 'Item', ?, ?)");
             $logStmt->execute([$_SESSION['user_id'], $id, "Updated item: $name"]);
 
@@ -70,14 +63,16 @@ $page_title = 'Edit Item - ' . $item['name'];
 require_once '../partials/header.php';
 ?>
 
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Edit Item</h1>
+        <p class="page-subtitle"><?php echo h($item['name']); ?></p>
+    </div>
+</div>
+
 <div class="row justify-content-center">
     <div class="col-md-8">
-        <div class="card shadow-sm border-0">
-            <div class="card-header bg-white border-bottom py-3">
-                <h4 class="card-title mb-0">Edit Item:
-                    <?php echo h($item['name']); ?>
-                </h4>
-            </div>
+        <div class="card">
             <div class="card-body p-4">
                 <?php if ($error): ?>
                     <div class="alert alert-danger">

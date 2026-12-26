@@ -17,7 +17,7 @@ Follow these steps to set up the **Supply and Property Management Office (SPMO P
 1. Open your browser and go to `http://localhost/phpmyadmin`.
 2. Create a new database named `sfims`.
 3. Click on the `sfims` database, go to the **Import** tab.
-4. Choose the `database.sql` file located in `C:\xampp\htdocs\sfims\database.sql`.
+4. Choose the `database.sql` file located in `C:\xampp\htdocs\sfims\docs\database.sql`.
 5. Click **Go** to run the script.
 
 ## 4. Configuration

@@ -12,7 +12,7 @@
 require_once '../config/database.php';
 require_once '../config/app.php';
 
-// Auth Protection
+// Auth Protection: Redirect to login if user session is invalid
 require_role('Staff');
 
 $db = Database::getInstance();
@@ -40,19 +40,19 @@ $page_title = 'Assets per Department';
 require_once '../partials/header.php';
 ?>
 
-<div class="row mb-4">
-    <div class="col-md-6">
-        <h2 class="fw-bold mb-1">Department Assets Dashboard</h2>
-        <p class="text-muted small mb-0">Track and manage fixed assets assigned to specific university departments.</p>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Department Assets Dashboard</h1>
+        <p class="page-subtitle">Track and manage fixed assets assigned to specific university departments.</p>
     </div>
-    <?php if ($dept_id): ?>
-    <div class="col-md-6 text-end">
-        <button onclick="window.print()" class="btn btn-outline-dark"><i class="bi bi-printer me-1"></i> Print Inventory</button>
+    <div class="page-actions">
+        <?php if ($dept_id): ?>
+            <button onclick="window.print()" class="btn btn-outline-dark"><i class="bi bi-printer me-1"></i> Print Inventory</button>
+        <?php endif; ?>
     </div>
-    <?php endif; ?>
 </div>
 
-<div class="card shadow-sm mb-4 no-print">
+<div class="card mb-4">
     <div class="card-body">
         <form method="GET" class="row g-3">
             <div class="col-md-8">
@@ -102,15 +102,17 @@ require_once '../partials/header.php';
                                     <td class="fw-semibold"><?php echo h($a['item_name']); ?></td>
                                     <td><?php echo h($a['serial_number'] ?: '--'); ?></td>
                                     <td><?php echo h($a['building_name'] . ' - ' . $a['room_name']); ?></td>
-                                    <td><span class="badge bg-primary">Issued</span></td>
+                                    <td><span class="badge bg-success">Issued</span></td>
                                 </tr>
                             <?php endforeach; ?>
                         <?php else: ?>
                             <tr>
-                                <td colspan="5" class="text-center py-5">
-                                    <i class="bi bi-diagram-3 text-muted" style="font-size:3rem;"></i>
-                                    <p class="fw-bold mt-3 mb-1">No assets found</p>
-                                    <p class="text-muted small mb-0">No issued assets are currently assigned to this department.</p>
+                                <td colspan="5">
+                                    <div class="empty-state">
+                                        <i class="bi bi-diagram-3"></i>
+                                        <p class="empty-title">No assets found</p>
+                                        <p class="small mb-0">No issued assets are currently assigned to this department.</p>
+                                    </div>
                                 </td>
                             </tr>
                         <?php endif; ?>
@@ -121,11 +123,6 @@ require_once '../partials/header.php';
     </div>
 <?php endif; ?>
 
-<style>
-@media print {
-    .no-print, .navbar, .btn-print { display: none !important; }
-    .card { box-shadow: none !important; border: 1px solid #ddd !important; }
-}
-</style>
+
 
 <?php require_once '../partials/footer.php'; ?>

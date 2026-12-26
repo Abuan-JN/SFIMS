@@ -1,21 +1,17 @@
 <?php
 /**
- * Inventory List Module
- * 
- * Provides a searchable and filterable overview of all inventory items.
- * Supports filtering by Name/Description, Category, Sub-Category, and Stock Level.
- * Implements server-side pagination for optimal performance with large datasets.
+ * Inventory list with search, category, sub-category, and stock level filters.
+ * Paginated server-side.
  */
 
 require_once '../config/database.php';
 require_once '../config/app.php';
 
-// Access Control: Redirect to login if user session is invalid
 require_role('Staff');
 
 $db = Database::getInstance();
 
-// --- Handle Item Deletion (Admin Only) ---
+// Admin-only item deletion.
 if ($_SESSION['role'] === 'Admin' && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_item'])) {
     verify_csrf_token($_POST['csrf_token'] ?? '');
     $delete_id = (int)$_POST['delete_item'];
@@ -118,30 +114,28 @@ $page_title = 'Inventory List';
 require_once '../partials/header.php';
 ?>
 
-<div class="row mb-4 align-items-center">
-    <div class="col-md-4">
-        <h2 class="fw-bold mb-1">Inventory List
-            <span class="badge bg-secondary fs-6 ms-2" style="font-size:0.8rem!important;vertical-align:middle;"><?php echo number_format($total_items); ?></span>
-        </h2>
-        <p class="text-muted small mb-0">Browse, search, and manage all catalogued items.</p>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Inventory List <span class="badge bg-secondary ms-2"><?php echo number_format($total_items); ?></span></h1>
+        <p class="page-subtitle">Browse, search, and manage all catalogued items.</p>
     </div>
-    <div class="col-md-8 d-flex justify-content-md-end align-items-center gap-2 flex-wrap mt-3 mt-md-0">
+    <div class="page-actions">
         <div class="dropdown d-none" id="bulkActionContainer">
-            <button class="btn btn-dark dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                 <i class="bi bi-list-check me-1"></i> Bulk Actions (<span id="selectedCount">0</span>)
             </button>
-            <ul class="dropdown-menu shadow">
-                <li><a class="dropdown-item fw-bold text-danger" href="javascript:void(0)" id="bulkDisburseBtn"><i class="bi bi-arrow-up-square-fill me-2"></i>Bulk Disburse</a></li>
-                <li><a class="dropdown-item" href="javascript:void(0)" id="bulkReceiveBtn"><i class="bi bi-arrow-down-square-fill me-2"></i>Bulk Receive</a></li>
+            <ul class="dropdown-menu">
+                <li><a class="dropdown-item fw-bold text-danger" href="javascript:void(0)" id="bulkDisburseBtn"><i class="bi bi-arrow-up-square me-2"></i>Bulk Disburse</a></li>
+                <li><a class="dropdown-item" href="javascript:void(0)" id="bulkReceiveBtn"><i class="bi bi-arrow-down-square me-2"></i>Bulk Receive</a></li>
             </ul>
         </div>
-        <a href="../staff/receive.php" class="btn btn-success"><i class="bi bi-arrow-down-square-fill me-1"></i> <span class="d-none d-sm-inline">Receive Stock</span></a>
-        <a href="../staff/disburse.php" class="btn btn-danger"><i class="bi bi-arrow-up-square-fill me-1"></i> <span class="d-none d-sm-inline">Disburse Stock</span></a>
+        <a href="../staff/receive.php" class="btn btn-success"><i class="bi bi-arrow-down-square me-1"></i> <span class="d-none d-sm-inline">Receive Stock</span></a>
+        <a href="../staff/disburse.php" class="btn btn-danger"><i class="bi bi-arrow-up-square me-1"></i> <span class="d-none d-sm-inline">Disburse Stock</span></a>
         <a href="../staff/items_add.php" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i> <span class="d-none d-sm-inline">Add New Item</span></a>
     </div>
 </div>
 
-<div class="card shadow-sm border-0 mb-4">
+<div class="card mb-4">
     <div class="card-body">
         <form method="GET" class="row g-3" id="filterForm">
             <div class="col-md-4">
@@ -192,11 +186,11 @@ require_once '../partials/header.php';
     </div>
 </div>
 
-<div class="card shadow-sm border-0">
+<div class="card">
     <div class="card-body p-0">
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead class="bg-light">
+                <thead>
                     <tr>
                         <th class="ps-4" style="width: 40px;"><input class="form-check-input" type="checkbox" id="selectAll"></th>
                         <th>Item Name</th>
@@ -213,7 +207,7 @@ require_once '../partials/header.php';
                             <tr>
                                 <td class="ps-4"><input class="form-check-input item-checkbox" type="checkbox" value="<?php echo $item['id']; ?>"></td>
                                 <td>
-                                    <div class="fw-semibold text-primary"><?php echo h($item['name']); ?></div>
+                                    <div class="fw-semibold text-accent"><?php echo h($item['name']); ?></div>
                                     <div class="small text-muted">
                                         <?php if ($item['sub_category_name']): ?>
                                             <span class="badge bg-secondary me-1" style="font-size:0.7rem"><?php echo h($item['sub_category_name']); ?></span>
@@ -252,10 +246,12 @@ require_once '../partials/header.php';
                         <?php endforeach; ?>
                     <?php else: ?>
                         <tr>
-                            <td colspan="7" class="text-center py-5">
-                                <i class="bi bi-box-seam text-muted" style="font-size:3rem;"></i>
-                                <p class="fw-bold mt-3 mb-1">No items found</p>
-                                <p class="text-muted small">Try adjusting your filters.</p>
+                            <td colspan="7">
+                                <div class="empty-state">
+                                    <i class="bi bi-box-seam"></i>
+                                    <p class="empty-title">No items found</p>
+                                    <p class="small mb-0">Try adjusting your filters.</p>
+                                </div>
                             </td>
                         </tr>
                     <?php endif; ?>

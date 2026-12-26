@@ -246,37 +246,30 @@ $page_title = 'Reports';
 require_once '../partials/header.php';
 ?>
 
-<div class="row mb-4">
-    <div class="col-md-6">
-        <h2 class="fw-bold">System Reports</h2>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">System Reports</h1>
+        <p class="page-subtitle">Data extraction and export functions.</p>
     </div>
-    <div class="col-md-6 text-end">
-        <!-- Global actions if any -->
+    <div class="page-actions">
+        <?php if ($type === 'received' || $type === 'issued'): ?>
+            <a href="?type=<?php echo $type; ?>&format=csv&<?php echo http_build_query($_GET); ?>" class="btn btn-primary btn-sm"><i class="bi bi-file-earmark-spreadsheet me-1"></i> Export CSV</a>
+            <button type="button" class="btn btn-danger btn-sm export-pdf-btn"><i class="bi bi-file-earmark-pdf me-1"></i> Generate PDF</button>
+        <?php elseif ($type === 'assets'): ?>
+            <a href="?type=<?php echo $type; ?>&format=csv&<?php echo http_build_query($_GET); ?>" class="btn btn-primary btn-sm"><i class="bi bi-file-earmark-spreadsheet me-1"></i> Export CSV</a>
+            <button type="button" class="btn btn-danger btn-sm export-pdf-btn"><i class="bi bi-file-earmark-pdf me-1"></i> Generate PDF</button>
+        <?php else: ?>
+            <a href="?type=<?php echo $type; ?>&format=csv&<?php echo http_build_query($_GET); ?>" class="btn btn-primary btn-sm"><i class="bi bi-file-earmark-spreadsheet me-1"></i> Export CSV</a>
+            <button type="button" class="btn btn-danger btn-sm export-pdf-btn"><i class="bi bi-file-earmark-pdf me-1"></i> Generate PDF</button>
+        <?php endif; ?>
     </div>
 </div>
 
-<div class="card shadow-sm border-0 mb-4">
+<div class="card mb-4">
     <div class="card-body">
-        <ul class="nav nav-pills mb-3">
-            <li class="nav-item">
-                <a class="nav-link <?php echo $type === 'inventory' ? 'active' : ''; ?>" href="?type=inventory">Current
-                    Inventory</a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link <?php echo $type === 'received' ? 'active' : ''; ?>" href="?type=received">Received
-                    Stock</a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link <?php echo $type === 'issued' ? 'active' : ''; ?>" href="?type=issued">Issued
-                    Stock</a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link <?php echo $type === 'assets' ? 'active' : ''; ?>" href="?type=assets">Fixed Assets Inventory</a>
-            </li>
-        </ul>
 
         <?php if ($type === 'received' || $type === 'issued'): ?>
-            <form method="GET" class="row g-2 mb-4 bg-light p-3 rounded">
+            <form method="GET" class="row g-2 mb-4 p-3 rounded">
                 <input type="hidden" name="type" value="<?php echo $type; ?>">
                 <div class="col-md-3">
                     <label class="form-label small fw-bold">From Date</label>
@@ -310,7 +303,7 @@ require_once '../partials/header.php';
         <?php endif; ?>
 
         <?php if ($type === 'assets'): ?>
-            <form method="GET" class="row g-2 mb-4 bg-light p-3 rounded">
+            <form method="GET" class="row g-2 mb-4 p-3 rounded">
                 <input type="hidden" name="type" value="<?php echo $type; ?>">
                 
                 <div class="col-md-3">
@@ -372,7 +365,7 @@ require_once '../partials/header.php';
 
         <div class="table-responsive">
             <table class="table table-hover align-middle border" id="reportTable">
-                <thead class="table-light">
+                <thead>
                     <?php if ($type === 'inventory'): ?>
                         <tr>
                             <th>Item Name</th>
@@ -393,7 +386,7 @@ require_once '../partials/header.php';
                             <th>Remarks</th>
                             <th>User</th>
                             <?php if ($type === 'issued'): ?>
-                                <th class="text-end no-print-pdf">Action</th>
+                                <th class="text-end">Action</th>
                             <?php endif; ?>
                         </tr>
                     <?php elseif ($type === 'assets'): ?>
@@ -459,7 +452,7 @@ require_once '../partials/header.php';
                                         <?php echo h($row['user_name']); ?>
                                     </td>
                                     <?php if ($type === 'issued'): ?>
-                                        <td class="text-end no-print-pdf">
+                                        <td class="text-end">
                                             <a href="../staff/disburse_print.php?id=<?php echo $row['id']; ?>" target="_blank" class="btn btn-sm btn-outline-dark" title="Print Disbursement Form">
                                                 <i class="bi bi-printer"></i> Print
                                             </a>
@@ -471,7 +464,7 @@ require_once '../partials/header.php';
                                     <td><?php echo $counter++; ?></td>
                                     <td>
                                         <strong class="d-block"><?php echo h($row['item_name']); ?></strong>
-                                        <span class="badge bg-light text-dark border fw-mono small">BC: <?php echo h($row['barcode_value']); ?></span>
+                                        <span class="badge bg-success text-dark border fw-mono small">BC: <?php echo h($row['barcode_value']); ?></span>
                                     </td>
                                     <td><?php echo h($row['serial_number'] ?: '--'); ?></td>
                                     <td><?php echo h($row['last_updated'] ? date('M d, Y', strtotime($row['last_updated'])) : '--'); ?></td>
@@ -502,7 +495,7 @@ require_once '../partials/header.php';
         </div>
     </div>
     <?php if ($total_pages > 1): ?>
-    <div class="card-footer d-flex justify-content-between align-items-center bg-white py-2">
+    <div class="card-footer d-flex justify-content-between align-items-center py-2">
         <small class="text-muted">Showing <?php echo $offset + 1; ?>–<?php echo min($offset + $limit, $total_records); ?> of <?php echo number_format($total_records); ?> records</small>
         <nav>
             <ul class="pagination pagination-sm mb-0">

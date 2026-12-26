@@ -1,13 +1,6 @@
 <?php
 /**
- * System Audit Trail
- * 
- * Provides a read-only historical log of all critical system actions.
- * 1. Tracks Who, What, When, and precisely Which entity was modified.
- * 2. Supports full-text search across descriptions, action types, and usernames.
- * 3. Joins with the users table to provide human-readable actor names.
- * 4. Limits view to the most recent 500 entries for performance.
- * 5. Serves as the primary evidence for institutional compliance and security auditing.
+ * Audit logs: read-only trail of system actions, latest 500 entries.
  */
 
 require_once '../config/database.php';
@@ -16,17 +9,17 @@ require_once '../config/app.php';
 require_role('Admin');
 
 $db = Database::getInstance();
-$search = $_GET['search'] ?? ''; // Search query from filter form
+$search = $_GET['search'] ?? ''; // filter form query
 $action_type_filter = $_GET['action_type'] ?? '';
 
-// Base Query: aggregate logs with user metadata
+// aggregate logs with user metadata
 $sql = "SELECT al.*, u.username, u.full_name 
         FROM audit_logs al 
         LEFT JOIN users u ON al.user_id = u.id 
         WHERE 1=1";
 $params = [];
 
-// Apply filter if search query is provided
+// apply search filter
 if ($search) {
     $sql .= " AND (al.description LIKE ? OR al.action_type LIKE ? OR u.username LIKE ?)";
     $params[] = "%$search%";
@@ -39,10 +32,10 @@ if ($action_type_filter) {
     $params[] = $action_type_filter;
 }
 
-// Get distinct action types for the filter dropdown
+// distinct action types for the filter dropdown
 $action_types = $db->query("SELECT DISTINCT action_type FROM audit_logs ORDER BY action_type ASC")->fetchAll();
 
-// Sort by recency and enforce safety limit
+// most recent entries, capped at 500
 $sql .= " ORDER BY al.timestamp DESC LIMIT 500";
 $stmt = $db->prepare($sql);
 $stmt->execute($params);
@@ -52,20 +45,19 @@ $page_title = 'Audit Logs';
 require_once '../partials/header.php';
 ?>
 
-<div class="row mb-4">
-    <div class="col-md-5">
-        <h2 class="fw-bold mb-1">Audit Logs
-            <span class="badge bg-secondary ms-2" style="font-size:0.75rem!important;vertical-align:middle;"><?php echo count($logs); ?></span>
-        </h2>
-        <p class="text-muted small mb-0">System-wide security trail of all administrative and inventory actions.</p>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Audit Logs</h1>
+        <p class="page-subtitle">System-wide trail of administrative and inventory actions. Showing <?php echo count($logs); ?> entries.</p>
     </div>
-    <div class="col-md-7">
-        <form method="GET" action="" class="row g-2">
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="GET" action="" class="row g-2 align-items-end">
             <div class="col-md-5">
-                <div class="input-group">
-                    <input type="text" name="search" class="form-control"
-                        placeholder="Search logs..." value="<?php echo h($search); ?>">
-                </div>
+                <input type="text" name="search" class="form-control"
+                    placeholder="Search logs..." value="<?php echo h($search); ?>">
             </div>
             <div class="col-md-4">
                 <select name="action_type" class="form-select">
@@ -85,60 +77,58 @@ require_once '../partials/header.php';
     </div>
 </div>
 
-<div class="card shadow-sm border-0">
-    <div class="card-body p-0">
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th class="ps-4">Timestamp</th>
-                        <th>User</th>
-                        <th>Action</th>
-                        <th>Entity</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php if ($logs): ?>
-                        <?php foreach ($logs as $log): ?>
-                            <tr>
-                                <td class="ps-4 small text-muted">
-                                    <?php echo date('M d, Y', strtotime($log['timestamp'])); ?><br>
-                                    <?php echo date('h:i:s A', strtotime($log['timestamp'])); ?>
-                                </td>
-                                <td>
-                                    <span class="fw-bold">
-                                        <?php echo h($log['username'] ?: 'System'); ?>
-                                    </span><br>
-                                    <small class="text-muted">
-                                        <?php echo h($log['full_name']); ?>
-                                    </small>
-                                </td>
-                                <td><span class="badge bg-dark">
-                                        <?php echo h($log['action_type']); ?>
-                                    </span></td>
-                                <td><small class="text-uppercase fw-bold text-muted">
-                                        <?php echo h($log['entity_name']); ?>
-                                    </small></td>
-                                <td>
-                                    <div class="small">
-                                        <?php echo h($log['description']); ?>
-                                    </div>
-                                </td>
-                            </tr>
-                        <?php endforeach; ?>
-                    <?php else: ?>
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th class="ps-4">Timestamp</th>
+                    <th>User</th>
+                    <th>Action</th>
+                    <th>Entity</th>
+                    <th>Description</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php if ($logs): ?>
+                    <?php foreach ($logs as $log): ?>
                         <tr>
-                            <td colspan="5" class="text-center py-5">
-                                <i class="bi bi-shield-check text-muted" style="font-size:3rem;"></i>
-                                <p class="fw-bold mt-3 mb-1">No log entries found</p>
-                                <p class="text-muted small mb-0"><?php echo ($search || $action_type_filter) ? 'No logs match the current filters.' : 'The audit log is clean.'; ?></p>
+                            <td class="ps-4 small text-muted mono">
+                                <?php echo date('M d, Y', strtotime($log['timestamp'])); ?><br>
+                                <?php echo date('h:i:s A', strtotime($log['timestamp'])); ?>
+                            </td>
+                            <td>
+                                <span class="fw-bold">
+                                    <?php echo h($log['username'] ?: 'System'); ?>
+                                </span><br>
+                                <small class="text-muted">
+                                    <?php echo h($log['full_name']); ?>
+                                </small>
+                            </td>
+                            <td><span class="badge bg-secondary">
+                                    <?php echo h($log['action_type']); ?>
+                                </span></td>
+                            <td><small class="text-uppercase fw-bold text-muted">
+                                    <?php echo h($log['entity_name']); ?>
+                                </small></td>
+                            <td>
+                                <div class="small">
+                                    <?php echo h($log['description']); ?>
+                                </div>
                             </td>
                         </tr>
-                    <?php endif; ?>
-                </tbody>
-            </table>
-        </div>
+                    <?php endforeach; ?>
+                <?php else: ?>
+                    <tr>
+                        <td colspan="5"><div class="empty-state">
+                            <i class="bi bi-inbox"></i>
+                            <p class="empty-title">No log entries found</p>
+                            <p class="small mb-0"><?php echo ($search || $action_type_filter) ? 'No logs match the current filters.' : 'No entries have been recorded yet.'; ?></p>
+                        </div></td>
+                    </tr>
+                <?php endif; ?>
+            </tbody>
+        </table>
     </div>
 </div>
 
